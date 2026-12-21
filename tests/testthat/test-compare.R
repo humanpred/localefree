@@ -279,8 +279,8 @@ test_that("an empty lf_max() in base mode warns with a classed warning", {
   )
 })
 
-test_that("the wrapped comparison passes numbers to base R with little overhead", {
-  # A correctness check on a large vector; the timing is measured separately.
+test_that("the base-mode comparison gives base R's result on a long numeric vector", {
+  # Numbers take base R's own path, so the result is base R's, element for element.
   x <- seq_len(1e5)
   expect_identical(lf_lt(x, 5e4, strict = FALSE), x < 5e4)
 })
