@@ -2,7 +2,6 @@
 % Please edit documentation in R/localefree-package.R
 \docType{package}
 \name{localefree-package}
-\alias{localefree}
 \alias{localefree-package}
 \title{localefree: text ordering and case mapping that do not depend on the locale}
 \description{

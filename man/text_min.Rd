@@ -34,7 +34,8 @@ value or the \code{"upper"} one.}
 \value{
 Text: one value for \code{text_min()}, \code{text_max()} and \code{text_median()},
 two for \code{text_range()}, and the recycled length for \code{text_pmin()} and
-\code{text_pmax()}.  Anything that is not text is an error of class
+\code{text_pmax()}.  The result is a \code{\link[=localefree]{localefree()}} vector when an argument is
+one (for \code{text_pmin()} and \code{text_pmax()}, the first).  Anything that is not text is an error of class
 \code{localefree_error_type}.
 }
 \description{

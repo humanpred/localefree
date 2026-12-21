@@ -118,7 +118,8 @@ carry_attributes <- function(value, from) {
 #'   value or the `"upper"` one.
 #' @returns Text: one value for `text_min()`, `text_max()` and `text_median()`,
 #'   two for `text_range()`, and the recycled length for `text_pmin()` and
-#'   `text_pmax()`.  Anything that is not text is an error of class
+#'   `text_pmax()`.  The result is a [localefree()] vector when an argument is
+#'   one (for `text_pmin()` and `text_pmax()`, the first).  Anything that is not text is an error of class
 #'   `localefree_error_type`.
 #' @family explicit functions
 #' @export
@@ -171,7 +172,7 @@ text_median <- function(x, na.rm = FALSE, even = c("error", "lower", "upper")) {
   even <- rlang::arg_match(even)
   text <- utf8_text(x)
   if (!na.rm && anyNA(text)) {
-    return(NA_character_)
+    return(like_inputs(NA_character_, list(x)))
   }
   text <- text[!is.na(text)]
   n <- length(text)
@@ -180,7 +181,7 @@ text_median <- function(x, na.rm = FALSE, even = c("error", "lower", "upper")) {
   }
   sorted <- text[order(text, method = "radix")]
   if (n %% 2L == 1L) {
-    return(sorted[(n + 1L) %/% 2L])
+    return(like_inputs(sorted[(n + 1L) %/% 2L], list(x)))
   }
   if (even == "error") {
     lf_abort(
@@ -191,7 +192,7 @@ text_median <- function(x, na.rm = FALSE, even = c("error", "lower", "upper")) {
       class = "even"
     )
   }
-  sorted[n %/% 2L + (even == "upper")]
+  like_inputs(sorted[n %/% 2L + (even == "upper")], list(x))
 }
 
 # The arguments of text_min() and its siblings, each checked to be text.
@@ -210,13 +211,13 @@ text_extreme <- function(args, na.rm, last, fn, call = rlang::caller_env()) {
   names <- text_args(args, call)
   text <- as.character(unlist(lapply(seq_along(args), utf8_arg, args = args, names = names, call = call)))
   if (!na.rm && anyNA(text)) {
-    return(NA_character_)
+    return(like_inputs(NA_character_, args))
   }
   levels <- byte_levels(text)
   if (length(levels) == 0L) {
     abort_empty(fn, call = call)
   }
-  levels[if (last) length(levels) else 1L]
+  like_inputs(levels[if (last) length(levels) else 1L], args)
 }
 
 utf8_arg <- function(i, args, names, call) {
@@ -231,7 +232,7 @@ text_parallel <- function(fun, args, na.rm, call = rlang::caller_env()) {
   names <- text_args(args, call)
   ranked <- joint_ranks(args, names, call = call)
   ranks <- do.call(fun, c(ranked$ranks, list(na.rm = na.rm)))
-  text_from_ranks(ranks, ranked$levels)
+  like_inputs(text_from_ranks(ranks, ranked$levels), args[1L])
 }
 
 # The text of the ranks `ranks` (from joint_ranks()), with their attributes.
