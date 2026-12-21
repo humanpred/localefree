@@ -39,6 +39,30 @@ on a \code{localefree} vector, call the function with \code{strict = FALSE}, as 
 Its text is stored as UTF-8, checked when the vector is made.
 }
 \details{
+Comparison is by bytes, with no Unicode normalization: \code{"e\\u0301"} (an e
+and a combining acute accent) and \code{"\\u00e9"} (the precomposed letter) look
+alike but are different text, and \code{localefree("e\\u0301") < "\\u00e9"} is
+\code{TRUE}.  Normalize first with \code{\link[stringi:stri_trans_nfc]{stringi::stri_trans_nfc()}} where that matters.
+A logical \code{NA} compared with a \code{localefree} vector is missing text, as \code{==}
+already treats it: \code{x < NA} is \code{NA} element by element.
+
+Two places where the class has no say:
+\itemize{
+\item \code{\link[=min]{min()}}, \code{\link[=max]{max()}} and \code{\link[=range]{range()}} dispatch on their first argument only, so
+\code{max("a", x)}, with plain text first, follows the session's collation
+and returns plain text; put the \code{localefree} vector first, or use
+\code{\link[=lf_max]{lf_max()}}.  \code{\link[=pmin]{pmin()}}, \code{\link[=pmax]{pmax()}} and the comparisons work with plain text
+on either side.
+\item A function that sorts with its own named locale gives that locale's order
+whatever the class: \code{stringr::str_sort(x)} returns a \code{localefree} vector
+in the order of ICU's "en" locale, not in byte order.
+}
+
+\code{dplyr::arrange()} already orders plain text in the C locale (unless the
+option \code{dplyr.legacy_locale} is set), so for it the class changes nothing;
+\code{vctrs::vec_sort()} on plain text follows the session's collation, and on a
+\code{localefree} vector the byte order.
+
 The class is built with vctrs on a character vector, so \code{is.character()} is
 \code{TRUE} for it and most functions for text accept it.  It combines with plain
 character vectors in either order into a \code{localefree} vector under vctrs'
@@ -57,7 +81,9 @@ class does.  "keeps the byte order" means the result follows the byte order
 (and is still a \code{localefree} vector where it is text); "drops the class"
 means the result is a plain character vector (or a factor) whose later
 sorting follows the session's collation again; "ignores the class" means
-the function does not dispatch on class and follows the session's locale.
+the function does not dispatch on class and gives what it gives for plain
+text, which follows the session's locale or collation, or the function's
+own locale.
 For these, use the package's functions (\code{\link[=lf_toupper]{lf_toupper()}}, \code{\link[=lf_sort]{lf_sort()}} and the
 rest).\tabular{llll}{
    Call \tab Result \tab Still \code{localefree} \tab Note \cr
@@ -69,8 +95,11 @@ rest).\tabular{llll}{
    \code{"a" > x} \tab keeps the byte order \tab  \tab  \cr
    \code{min(x)} \tab keeps the byte order \tab yes \tab also \code{max()}; no value at all is an error \cr
    \code{range(x)} \tab keeps the byte order \tab yes \tab  \cr
+   \code{max("a", x)} \tab ignores the class \tab no \tab \code{min()}, \code{max()} and \code{range()} dispatch on their first argument; put \code{x} first, or use \code{lf_max()} \cr
+   \code{min("a", x)} \tab ignores the class \tab no \tab  \cr
+   \code{range("a", x)} \tab ignores the class \tab no \tab  \cr
    \code{median(x)} \tab keeps the byte order \tab yes \tab an even number of values is an error, see \code{lf_median()} \cr
-   \code{pmin(x, "a")} \tab keeps the byte order \tab yes \tab base R's loop for objects compares with \code{<} \cr
+   \code{pmin(x, "a")} \tab keeps the byte order \tab yes \tab base R's loop for objects compares with \code{<}, so plain text may come first or second \cr
    \code{pmax("a", x)} \tab keeps the byte order \tab no \tab the result has the attributes of the first argument \cr
    \code{factor(x)} \tab keeps the byte order \tab  \tab a factor whose levels are in byte order \cr
    \code{names(table(x))} \tab keeps the byte order \tab no \tab the levels of the factor \code{table()} makes \cr
@@ -87,8 +116,18 @@ rest).\tabular{llll}{
    \code{dplyr::if_else(c(TRUE, FALSE, TRUE), "z", x)} \tab no locale involved \tab yes \tab  \cr
    \code{dplyr::bind_rows(data.frame(k = "z"), data.frame(k = x))$k} \tab no locale involved \tab yes \tab  \cr
    \code{match("a", x)} \tab no locale involved \tab  \tab also \code{\%in\%} \cr
+   \code{intersect(x, c("a", "B"))} \tab no locale involved \tab yes \tab also \code{setdiff()} \cr
+   \code{setdiff(x, "a")} \tab no locale involved \tab yes \tab  \cr
+   \code{local({ f <- tempfile(); saveRDS(x, f); readRDS(f) })} \tab no locale involved \tab yes \tab  \cr
+   \code{eval(str2lang(paste(deparse(x), collapse = "")))} \tab no locale involved \tab yes \tab \code{dput()} and \code{dget()} \cr
    \code{chartr("a", "A", x)} \tab no locale involved \tab yes \tab  \cr
    \code{c("z", x)} \tab drops the class \tab no \tab \code{c()} dispatches on its first argument; write \code{c(x, "z")} \cr
+   \code{c(NA, x)} \tab drops the class \tab no \tab  \cr
+   \code{c(1, x)} \tab drops the class \tab no \tab  \cr
+   \code{c(factor("q"), x)} \tab drops the class \tab no \tab the factor becomes its code, \code{"1"} \cr
+   \code{union(x, "z")} \tab drops the class \tab no \tab  \cr
+   \code{local({ f <- tempfile(); utils::write.csv(data.frame(k = x), f, row.names = FALSE); utils::read.csv(f)$k })} \tab drops the class \tab no \tab a file holds text, not the class \cr
+   \code{jsonlite::fromJSON(jsonlite::toJSON(x))} \tab drops the class \tab no \tab JSON holds text, not the class \cr
    \code{paste0(x, "!")} \tab drops the class \tab no \tab also \code{paste()} \cr
    \code{sprintf("\%s", x)} \tab drops the class \tab no \tab  \cr
    \code{format(x)} \tab drops the class \tab no \tab  \cr
@@ -100,6 +139,8 @@ rest).\tabular{llll}{
    \code{names(stats::setNames(seq_along(x), x))} \tab drops the class \tab no \tab  \cr
    \code{rbind(data.frame(k = "z"), data.frame(k = x))$k} \tab drops the class \tab no \tab the column takes the type of the first data frame \cr
    \code{toupper(x)} \tab ignores the class \tab yes \tab also \code{tolower()} and \code{casefold()}: case follows the session's locale; use \code{lf_toupper()} \cr
+   \code{stringr::str_sort(x)} \tab ignores the class \tab yes \tab ICU's "en" order, the function's own locale; also \code{stringr::str_order()} \cr
+   \code{stringi::stri_sort(x, locale = "en")} \tab ignores the class \tab no \tab ICU's "en" order \cr
    \code{sort.int(x)} \tab ignores the class \tab no \tab use \code{sort()} or \code{lf_sort()} \cr
    \code{sort.list(x)} \tab ignores the class \tab  \tab use \code{order()} or \code{lf_order()} \cr
    \code{is.unsorted(x)} \tab ignores the class \tab  \tab use \code{is.unsorted(lf_xtfrm(x))} \cr

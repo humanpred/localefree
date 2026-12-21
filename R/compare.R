@@ -11,8 +11,10 @@
 #'
 #' @section Strict mode (`strict = TRUE`, the default):
 #' Both arguments must be text (character vectors or [localefree()] vectors);
-#' anything else is an error of class `localefree_error_type`, and a missing
-#' second argument one of class `localefree_error_argument`.
+#' a logical vector of nothing but `NA` (such as a bare `NA`) is read as
+#' missing text, as `==` reads it.  Anything else is an error of class
+#' `localefree_error_type`, and a missing second argument one of class
+#' `localefree_error_argument`.
 #'
 #' @section Base mode (`strict = FALSE`):
 #' What base R's operator returns, for every input, except that text is
@@ -79,6 +81,8 @@ relop <- function(op, name, e1, e2, strict, call = rlang::caller_env()) {
     return(op(e1))
   }
   if (strict) {
+    e1 <- missing_as_text(e1)
+    e2 <- missing_as_text(e2)
     if (!is_text(e1)) {
       abort_not_text(e1, "e1", call = call)
     }
@@ -93,6 +97,18 @@ relop <- function(op, name, e1, e2, strict, call = rlang::caller_env()) {
   # object without methods, so base R gives the result its attributes.
   ranked <- joint_ranks(list(e1, e2), c("e1", "e2"), keep_class = !strict, call = call)
   op(ranked$ranks[[1L]], ranked$ranks[[2L]])
+}
+
+# A logical vector of nothing but NA (a bare `NA` most often) as missing text
+# with the same attributes, as `==` on text already reads it; anything else as
+# it is.
+missing_as_text <- function(x) {
+  if (!is.logical(x) || is.object(x) || !all(is.na(x))) {
+    return(x)
+  }
+  out <- rep(NA_character_, length(x))
+  attributes(out) <- attributes(x)
+  out
 }
 
 # Whether `x` is a plain operand of a comparison with text: an atomic vector

@@ -42,8 +42,10 @@ compares as \code{NA}.
 \section{Strict mode (\code{strict = TRUE}, the default)}{
 
 Both arguments must be text (character vectors or \code{\link[=localefree]{localefree()}} vectors);
-anything else is an error of class \code{localefree_error_type}, and a missing
-second argument one of class \code{localefree_error_argument}.
+a logical vector of nothing but \code{NA} (such as a bare \code{NA}) is read as
+missing text, as \code{==} reads it.  Anything else is an error of class
+\code{localefree_error_type}, and a missing second argument one of class
+\code{localefree_error_argument}.
 }
 
 \section{Base mode (\code{strict = FALSE})}{

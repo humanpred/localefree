@@ -68,7 +68,7 @@ test_that("each kind of result in localefree_limits() is shown by at least one c
     c("keeps the byte order", "no locale involved", "drops the class", "ignores the class")
   )
   expect_false(anyDuplicated(limits$call) > 0L)
-  expect_true(all(limits$needs[!is.na(limits$needs)] %in% "dplyr"))
+  expect_true(all(limits$needs[!is.na(limits$needs)] %in% c("dplyr", "jsonlite", "stringr")))
 })
 
 test_that("the help page table is built from localefree_limits()", {
@@ -78,4 +78,22 @@ test_that("the help page table is built from localefree_limits()", {
   expect_identical(md[1L], "| Call | Result | Still `localefree` | Note |")
   expect_identical(md[3L], "| `sort(x)` | keeps the byte order | yes |  |")
   expect_true(any(grepl("`order(x)` | keeps the byte order |  |", md, fixed = TRUE)))
+})
+
+# The rows for toupper() and grepl(ignore.case = TRUE) say they follow the
+# session's locale.  A collation does not change LC_CTYPE, so the main test
+# shows only that the class changes nothing for them.  Where a Turkish session
+# locale can be set (the CI job that installs it, LOCALEFREE_REQUIRE_TURKISH),
+# this test shows that toupper() of the class really follows it: the dotted
+# capital I.  For grepl() it shows only that the class changes nothing there
+# too, because whether a regular-expression engine folds the Turkish i
+# without case is the engine's own choice.
+test_that("the case rows of localefree_limits() follow a Turkish session locale", {
+  local_turkish_ctype()
+  x <- localefree(c("i", "I"))
+  plain <- c("i", "I")
+  expect_identical(vctrs::vec_data(toupper(x)), toupper(plain))
+  expect_identical(vctrs::vec_data(toupper(x)), c("\u0130", "I"))
+  expect_false(identical(vctrs::vec_data(toupper(x)), vctrs::vec_data(lf_toupper(x))))
+  expect_identical(grepl("I", x, ignore.case = TRUE), grepl("I", plain, ignore.case = TRUE))
 })

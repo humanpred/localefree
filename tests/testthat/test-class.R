@@ -69,8 +69,8 @@ test_that("the methods keep missing values and refuse what Layer 1 refuses", {
   expect_error(max(localefree()), class = "localefree_error_empty")
   expect_error(max(x, 1), class = "localefree_error_type")
   expect_error(x < 1, class = "localefree_error_type")
-  expect_error(sum(x))
-  expect_error(x + 1)
+  expect_error(sum(x), class = "vctrs_error_unimplemented")
+  expect_error(x + 1, class = "vctrs_error_incompatible_op")
   expect_identical(x == "a", c(FALSE, NA, TRUE))
   expect_identical(x != "a", c(TRUE, NA, FALSE))
   expect_identical(!is.na(x), c(TRUE, FALSE, TRUE))
@@ -86,7 +86,7 @@ test_that("the class combines with plain text in either order under vctrs, and w
   expect_identical(vctrs::vec_cast("z", localefree()), localefree("z"))
   expect_identical(vctrs::vec_cast(x, character()), c("b", "a"))
   expect_identical(vctrs::vec_cast(x, localefree()), x)
-  expect_error(vctrs::vec_c(x, 1))
+  expect_error(vctrs::vec_c(x, 1), class = "vctrs_error_ptype2")
   expect_error(vctrs::vec_cast(invalid_utf8(), localefree()), class = "localefree_error_invalid_text")
   # Base R's c() dispatches on its first argument only.
   expect_identical(c("z", x), c("z", "b", "a"))
@@ -155,6 +155,47 @@ test_that("the explicit functions and the replacements keep the class and its by
       expect_identical(lf_range(x), range(x), info = collation)
       expect_identical(lf_median(x), median(x), info = collation)
       expect_identical(lf_pmin(x, "b"), pmin(x, "b"), info = collation)
+    })
+  }
+})
+
+test_that("summary() of the class is summary() of its text", {
+  x <- localefree(c(a = "b", b = "B", c = NA))
+  expect_identical(summary(x), summary(c(a = "b", b = "B", c = NA)))
+  expect_identical(summary(localefree()), summary(character()))
+})
+
+test_that("a logical NA compared with the class is missing text, as == reads it", {
+  x <- localefree(c("b", "B"))
+  expect_identical(x < NA, c(NA, NA))
+  expect_identical(NA >= x, c(NA, NA))
+  expect_identical(x == NA, c(NA, NA))
+  expect_identical(x < NA_character_, c(NA, NA))
+  expect_identical(lf_lt(c(p = "a"), NA), c(p = NA))
+  expect_identical(lf_ge(NA, "a"), NA)
+  expect_error(x < c(TRUE, NA), class = "localefree_error_type")
+  expect_error(lf_lt("a", FALSE), class = "localefree_error_type")
+})
+
+test_that("comparison is by bytes, without Unicode normalization", {
+  decomposed <- localefree("e\u0301")
+  expect_true(decomposed < "\u00e9")
+  expect_false(decomposed == "\u00e9")
+  expect_identical(stringi::stri_trans_nfc(vctrs::vec_data(decomposed)), "\u00e9")
+})
+
+test_that("min(), max() and range() with plain text first are base R's", {
+  x <- localefree(c("b", "B"))
+  for (collation in available_collations()) {
+    withr::with_collate(collation, {
+      expect_identical(max("a", x), max("a", c("b", "B")), info = collation)
+      expect_identical(min("a", x), min("a", c("b", "B")), info = collation)
+      expect_identical(range("a", x), range("a", c("b", "B")), info = collation)
+      # With the class first, or through the function, the byte order.
+      expect_identical(max(x, "a"), localefree("b"), info = collation)
+      expect_identical(lf_min("a", x), localefree("B"), info = collation)
+      # pmin() compares with the class's `>` whichever side the class is on.
+      expect_identical(pmin("a", x), c("a", "B"), info = collation)
     })
   }
 })

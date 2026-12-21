@@ -28,9 +28,10 @@ text with the collation \code{"C"}, whatever the session's collation.
 locale changes it.
 \item \code{"drops the class"}: the result is plain text; it holds the same text,
 but sorting it later follows the session's collation.
-\item \code{"ignores the class"}: the function does not dispatch on class, and its
-result follows the session's locale or collation as it does for plain
-text.  Use the explicit functions or the replacements instead.
+\item \code{"ignores the class"}: the function does not dispatch on class, and gives
+what it gives for plain text: an order or a case that follows the
+session's locale or collation, or the function's own named locale.  Use
+the package's functions instead.
 }
 }
 \examples{

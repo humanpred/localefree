@@ -13,6 +13,29 @@
 #' `lf_max(x, strict = FALSE)`.
 #' Its text is stored as UTF-8, checked when the vector is made.
 #'
+#' Comparison is by bytes, with no Unicode normalization: `"e\u0301"` (an e
+#' and a combining acute accent) and `"\u00e9"` (the precomposed letter) look
+#' alike but are different text, and `localefree("e\u0301") < "\u00e9"` is
+#' `TRUE`.  Normalize first with [stringi::stri_trans_nfc()] where that matters.
+#' A logical `NA` compared with a `localefree` vector is missing text, as `==`
+#' already treats it: `x < NA` is `NA` element by element.
+#'
+#' Two places where the class has no say:
+#'
+#' * [min()], [max()] and [range()] dispatch on their first argument only, so
+#'   `max("a", x)`, with plain text first, follows the session's collation
+#'   and returns plain text; put the `localefree` vector first, or use
+#'   [lf_max()].  [pmin()], [pmax()] and the comparisons work with plain text
+#'   on either side.
+#' * A function that sorts with its own named locale gives that locale's order
+#'   whatever the class: `stringr::str_sort(x)` returns a `localefree` vector
+#'   in the order of ICU's "en" locale, not in byte order.
+#'
+#' `dplyr::arrange()` already orders plain text in the C locale (unless the
+#' option `dplyr.legacy_locale` is set), so for it the class changes nothing;
+#' `vctrs::vec_sort()` on plain text follows the session's collation, and on a
+#' `localefree` vector the byte order.
+#'
 #' The class is built with vctrs on a character vector, so `is.character()` is
 #' `TRUE` for it and most functions for text accept it.  It combines with plain
 #' character vectors in either order into a `localefree` vector under vctrs'
@@ -30,7 +53,9 @@
 #' (and is still a `localefree` vector where it is text); "drops the class"
 #' means the result is a plain character vector (or a factor) whose later
 #' sorting follows the session's collation again; "ignores the class" means
-#' the function does not dispatch on class and follows the session's locale.
+#' the function does not dispatch on class and gives what it gives for plain
+#' text, which follows the session's locale or collation, or the function's
+#' own locale.
 #' For these, use the package's functions ([lf_toupper()], [lf_sort()] and the
 #' rest).
 #'
@@ -187,6 +212,11 @@ Summary.localefree <- function(..., na.rm = FALSE) {
     args$finite <- NULL
   }
   do.call(fun, c(args, list(na.rm = na.rm)))
+}
+
+#' @export
+summary.localefree <- function(object, ...) {
+  summary(localefree_data(object), ...)
 }
 
 #' @exportS3Method stats::median
