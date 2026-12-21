@@ -139,3 +139,23 @@ local_ctype <- function(candidates, required = NULL, env = parent.frame()) {
   }
   testthat::skip(sprintf("none of the locales %s can be set here", paste(candidates, collapse = ", ")))
 }
+
+# A logical NA argument as NA_character_ (or as NA_integer_), with its
+# attributes, for comparing the strict functions' reading of a logical NA.
+missing_text_arg <- function(arg) {
+  if (!is.logical(arg) || !all(is.na(arg))) {
+    return(arg)
+  }
+  out <- rep(NA_character_, length(arg))
+  attributes(out) <- attributes(arg)
+  out
+}
+
+missing_integer_arg <- function(arg) {
+  if (!is.logical(arg) || !all(is.na(arg)) || length(arg) == 0L) {
+    return(arg)
+  }
+  out <- rep(NA_integer_, length(arg))
+  attributes(out) <- attributes(arg)
+  out
+}

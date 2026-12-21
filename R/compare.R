@@ -100,18 +100,6 @@ relop <- function(op, name, e1, e2, strict, call = rlang::caller_env()) {
   op(ranked$ranks[[1L]], ranked$ranks[[2L]])
 }
 
-# A logical vector of nothing but NA (a bare `NA` most often) as missing text
-# with the same attributes, as `==` on text already reads it; anything else as
-# it is.
-missing_as_text <- function(x) {
-  if (!is.logical(x) || is.object(x) || !all(is.na(x))) {
-    return(x)
-  }
-  out <- rep(NA_character_, length(x))
-  attributes(out) <- attributes(x)
-  out
-}
-
 # Whether `x` is a plain operand of a comparison with text: an atomic vector
 # or a list (whose elements base R turns into text as as.character() does),
 # with no method of its own for it.
@@ -322,6 +310,7 @@ text_args <- function(args, call) {
 
 text_extreme <- function(args, na.rm, last, fn, call = rlang::caller_env()) {
   check_flag(na.rm, "na.rm", call = call)
+  args <- lapply(args, missing_as_text)
   names <- text_args(args, call)
   text <- as.character(unlist(lapply(seq_along(args), utf8_arg, args = args, names = names, call = call)))
   if (!na.rm && anyNA(text)) {
@@ -343,6 +332,7 @@ text_parallel <- function(fun, args, na.rm, call = rlang::caller_env()) {
   if (length(args) == 0L) {
     lf_abort("At least one argument is needed.", class = "argument", argument = "...", call = call)
   }
+  args <- lapply(args, missing_as_text)
   names <- text_args(args, call)
   ranked <- joint_ranks(args, names, levels = TRUE, call = call)
   ranks <- do.call(fun, c(ranked$ranks, list(na.rm = na.rm)))
@@ -350,6 +340,7 @@ text_parallel <- function(fun, args, na.rm, call = rlang::caller_env()) {
 }
 
 text_median <- function(x, na.rm, even, call = rlang::caller_env()) {
+  x <- missing_as_text(x)
   if (!is_text(x)) {
     abort_not_text(x, "x", call = call)
   }

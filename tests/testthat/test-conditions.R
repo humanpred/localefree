@@ -132,3 +132,28 @@ test_that("`strict` can be reached neither by position nor by a partial name", {
   expect_identical(lf_order(c("b", "a"), c(FALSE, TRUE)), c(2L, 1L))
   expect_identical(lf_order(c("b", "a"), stri = c(FALSE, TRUE)), c(2L, 1L))
 })
+
+test_that("in strict mode a logical NA is missing text wherever text is taken", {
+  calls <- list(
+    lf_sort = list(NA), lf_rank = list(NA), lf_xtfrm = list(NA), lf_lt = list(NA, "a"), lf_le = list("a", NA),
+    lf_gt = list(NA, "a"), lf_ge = list(NA, NA), lf_min = list("a", NA), lf_max = list(NA, na.rm = TRUE),
+    lf_range = list(NA, "b"), lf_pmin = list(c("a", "b"), NA), lf_pmax = list(NA, "b"), lf_median = list(NA),
+    lf_toupper = list(c(p = NA)), lf_tolower = list(NA), lf_casefold = list(NA), lf_fold = list(NA),
+    lf_order = list(NA), localefree = list(NA), as_localefree = list(NA)
+  )
+  for (name in names(calls)) {
+    fun <- get(name, envir = asNamespace("localefree"))
+    args <- calls[[name]]
+    as_text <- lapply(args, missing_text_arg)
+    expect_identical(outcome(do.call(fun, args)), outcome(do.call(fun, as_text)), info = name)
+    # A missing number, or a logical with a value, is still not text.
+    typed <- lapply(args, missing_integer_arg)
+    if (name != "lf_order" && !identical(typed, args)) {
+      expect_error(do.call(fun, typed), class = "localefree_error_type", info = name)
+    }
+  }
+  expect_error(lf_min("a", c(TRUE, NA)), class = "localefree_error_type")
+  expect_identical(lf_min("a", NA), NA_character_)
+  expect_identical(lf_pmin(localefree(c("a", "b")), NA), localefree(c(NA_character_, NA_character_)))
+  expect_identical(pmin(localefree(c("a", "b")), NA), localefree(c(NA_character_, NA_character_)))
+})

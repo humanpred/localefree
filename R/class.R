@@ -88,6 +88,7 @@
 #' d <- data.frame(id = 1:3, name = localefree(c("b", "B", "a")))
 #' d[order(d$name), ]
 localefree <- function(x = character()) {
+  x <- missing_as_text(x)
   if (!is.character(x)) {
     abort_not_text(x, "x")
   }
@@ -105,6 +106,7 @@ as_localefree <- function(x) {
     names(text) <- names(x)
     return(new_localefree(text))
   }
+  x <- missing_as_text(x)
   if (!is.character(x)) {
     abort_not_text(x, "x", extra = c(i = "Convert numbers and logical values to text first, with `as.character()`."))
   }

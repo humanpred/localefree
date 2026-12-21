@@ -53,6 +53,11 @@
 #' of class `localefree_error_invalid_text`, whose message lists the first five
 #' positions that fail and whose `positions` field holds all of them.
 #'
+#' In strict mode a logical vector holding nothing but `NA` (R's untyped
+#' missing value, as a bare `NA` is) is missing text wherever text is taken, so
+#' `lf_min("a", NA)` is `NA`; `NA_integer_`, `NA_real_` and a logical vector
+#' with a `TRUE` or `FALSE` in it are still not text.
+#'
 #' @param x A character vector (any vector with `strict = FALSE`).
 #' @param ... For `lf_sort()`, `na.last` (both modes) and, with
 #'   `strict = FALSE`, the other arguments of [sort()].  For `lf_order()`, the
@@ -93,6 +98,7 @@ lf_sort <- function(x, decreasing = FALSE, ..., strict = TRUE) {
       abort_mode_arguments(other, strict = TRUE)
     }
     na.last <- if ("na.last" %in% names(dots)) dots$na.last else NA
+    x <- missing_as_text(x)
     if (!is_text(x)) {
       abort_not_text(x, "x")
     }
@@ -307,6 +313,7 @@ lf_rank <- function(x, na.last = TRUE, ties.method = c("average", "first", "last
   check_no_dots(list(...), "lf_rank")
   check_flag(strict, "strict")
   if (strict) {
+    x <- missing_as_text(x)
     if (!is_text(x)) {
       abort_not_text(x, "x")
     }
@@ -334,8 +341,11 @@ named_key <- function(x, call = rlang::caller_env()) {
 lf_xtfrm <- function(x, ..., strict = TRUE) {
   check_no_dots(list(...), "lf_xtfrm")
   check_flag(strict, "strict")
-  if (strict && !is_text(x)) {
-    abort_not_text(x, "x")
+  if (strict) {
+    x <- missing_as_text(x)
+    if (!is_text(x)) {
+      abort_not_text(x, "x")
+    }
   }
   if (strict || (is.character(x) && !has_method(x, c("xtfrm", comparison_generics)))) {
     return(as.vector(rank(byte_key(x), ties.method = "min", na.last = "keep")))

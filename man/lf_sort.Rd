@@ -114,6 +114,11 @@ Text marked as bytes is refused whatever it holds.  Each check is made on
 the text's own bytes before it is translated.  Text that fails is an error
 of class \code{localefree_error_invalid_text}, whose message lists the first five
 positions that fail and whose \code{positions} field holds all of them.
+
+In strict mode a logical vector holding nothing but \code{NA} (R's untyped
+missing value, as a bare \code{NA} is) is missing text wherever text is taken, so
+\code{lf_min("a", NA)} is \code{NA}; \code{NA_integer_}, \code{NA_real_} and a logical vector
+with a \code{TRUE} or \code{FALSE} in it are still not text.
 }
 
 \examples{

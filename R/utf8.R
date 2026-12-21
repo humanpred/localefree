@@ -141,6 +141,19 @@ text_from_ranks <- function(ranks, levels) {
   text
 }
 
+# A logical vector of nothing but NA (a bare `NA` most often, R's untyped
+# missing value) as missing text with the same attributes, as `==` on text
+# already reads it; anything else as it is.  Every strict entry that takes
+# text passes its text through this.
+missing_as_text <- function(x) {
+  if (!is.logical(x) || is.object(x) || !all(is.na(x))) {
+    return(x)
+  }
+  out <- rep(NA_character_, length(x))
+  attributes(out) <- attributes(x)
+  out
+}
+
 # Whether `x` is text for the strict mode: a character vector, the localefree
 # class included (it is one underneath).
 is_text <- function(x) {

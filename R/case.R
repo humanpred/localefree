@@ -121,6 +121,9 @@ case_fold <- function(text) {
 # of anything as.character() takes, keeping the attributes of character input.
 case_apply <- function(x, f, strict, call = rlang::caller_env()) {
   check_flag(strict, "strict", call = call)
+  if (strict) {
+    x <- missing_as_text(x)
+  }
   if (strict && is.factor(x)) {
     mapped <- case_map_text(levels(x), f, call)
     out <- factor(
