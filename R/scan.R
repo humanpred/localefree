@@ -3,43 +3,49 @@
 #' Scans R source files for calls that change case by the session's locale
 #' or order text by the session's collation, and reports each with the reason.
 #' It reads the files with base R's parser (the parse data, not text
-#' matching), so a call in a comment or a string is not reported, and a name
-#' is found whether it is called, written in backticks, passed as a function
-#' (`lapply(x, toupper)`), named in [do.call()], or, for the case functions,
-#' named in a string (`match.fun("toupper")`).  Member access such as
+#' matching), so a call in a comment, a roxygen `@examples` block or a string
+#' is not reported, and a name is found whether it is called, written in
+#' backticks, passed as a function (`lapply(x, toupper)`), named in
+#' [do.call()], or named in a string (see below).  Member access such as
 #' `x$sort` is not a call.  A call qualified with another package's namespace
 #' (`mypkg::sort()`) is not reported.
 #'
-#' @section What is reported:
-#' Reported always:
+#' @section Rule groups:
+#' `rules` selects the groups to look for, so that a package can adopt the
+#' scanner one group at a time:
 #'
-#' * [toupper()], [tolower()] and [casefold()]: case follows the session's
-#'   locale (`LC_CTYPE`).
-#' * [rank()] and [xtfrm()]: text is ranked by the session's collation, and
-#'   neither has a byte-order option.
-#' * [as.factor()] and [as.ordered()]: the levels of text are sorted by the
-#'   session's collation.
-#' * `vctrs::vec_sort()` and `vctrs::vec_order()`: vctrs orders text with base
-#'   R's `order()`, by the session's collation.
+#' * `"case"`: [toupper()], [tolower()] and [casefold()], whose case follows
+#'   the session's locale (`LC_CTYPE`).  A call whose text is a literal of
+#'   ASCII letters other than `i` and `I` (`toupper("abc")`) is not reported:
+#'   those are the only ASCII letters a locale maps otherwise (Turkish and
+#'   Azeri map `i` to the dotted capital I and `I` to the dotless i).
+#' * `"sort"`: [sort()], [order()], [sort.int()], [sort.list()] and
+#'   `sort_by()` (R 4.4 and later), unless the radix method is written in the
+#'   call (`method = "radix"`, a prefix of it as `match.arg()` reads it, or
+#'   `c("radix")`): the radix method sorts text by its bytes.  [rank()] and
+#'   [xtfrm()] always: neither has a byte-order method.
+#' * `"factor"`: [factor()] and [ordered()] unless `levels` is given (by name,
+#'   or as the second argument), and [as.factor()] and [as.ordered()] always:
+#'   the levels of text are sorted by the session's collation.
+#' * `"stringi"`: stringi's case mappers (`stri_trans_toupper()`,
+#'   `stri_trans_tolower()`, `stri_trans_totitle()`) and collators
+#'   (`stri_sort()`, `stri_order()`, `stri_rank()`, `stri_cmp()`,
+#'   `stri_compare()`, `stri_cmp_lt()`, `stri_cmp_le()`, `stri_cmp_gt()`,
+#'   `stri_cmp_ge()`), unless the locale is a string that names one (`locale
+#'   =`, or the second argument of `stri_trans_toupper()` and
+#'   `stri_trans_tolower()`): stringi reads a missing locale, `""`, `"root"`
+#'   and `"und"` as its default locale, which is set from the session's.  A
+#'   named locale makes the result the same on every machine with the same ICU
+#'   version.
+#' * `"vctrs"`: `vctrs::vec_sort()` and `vctrs::vec_order()`, which order text
+#'   with base R's `order()`, by the session's collation.
 #'
-#' Reported unless an argument makes the call locale-free:
-#'
-#' * [sort()], [order()], [sort.int()] and [sort.list()], unless
-#'   `method = "radix"` is written in the call (the radix method sorts text by
-#'   its bytes).
-#' * [factor()] and [ordered()], unless `levels` is given (by name, or as the
-#'   second argument).
-#' * stringi's case mappers (`stri_trans_toupper()`, `stri_trans_tolower()`,
-#'   `stri_trans_totitle()`) and collators (`stri_sort()`, `stri_order()`,
-#'   `stri_rank()`, `stri_cmp()`, `stri_compare()`, `stri_cmp_lt()`,
-#'   `stri_cmp_le()`, `stri_cmp_gt()`, `stri_cmp_ge()`), unless `locale =` is
-#'   a string that names a locale: stringi reads a missing locale, `""`,
-#'   `"root"` and `"und"` as its default locale, which is set from the
-#'   session's.  A named locale makes the result the same on every machine
-#'   with the same ICU version.
-#'
-#' A name passed as a function, named in [do.call()] or named in a string is
-#' reported in every case, since its arguments cannot be read.
+#' A name passed as a function, or named in [do.call()], is reported whatever
+#' its arguments, since they cannot be read.  A string that is exactly one of
+#' the names is reported anywhere for the case functions (`match.fun("toupper")`)
+#' and, for the others, whose names are common string values (`"sort"`,
+#' `"order"`), where it is an argument of a function that takes a function
+#' (`lapply(x, "sort")`, `match.fun("order")`, `get("rank")`).
 #'
 #' @section What cannot be judged from the source:
 #' Whether a value is text is not known before the code runs, so a call is
@@ -58,21 +64,31 @@
 #' @section Excuses:
 #' A call that is reported but does not depend on the locale (`sort()` of
 #' numbers, or a call in the definition of a locale-free helper) is excused by
-#' a row of `excuses`: the `file` as it is reported, the function `fn` that
-#' holds the call (the target of the top-level assignment that holds it, as
-#' `f` in `f <- function(x) ...`; `""` for a call in no assignment), the
-#' `call` (the function's name) and the `reason`.  A row excuses
-#' every reported call of that name in that function.  A row that excuses
-#' nothing is reported as a stale excuse, so the list cannot outlive the code.
+#' a row of `excuses`, made with [locale_excuse()]: the `file` as it is
+#' reported, the function `fn` that holds the call, the `call` (the function's
+#' name), the `reason`, and `n`, how many calls of that name the function
+#' holds.  While the function holds exactly `n` of them they are excused; when
+#' it holds more or fewer, every one is reported again, so a call added to an
+#' excused function is seen.  A row that excuses nothing is reported as a
+#' stale excuse, so the list cannot outlive the code; a row for a function
+#' that no selected group looks for is ignored.
+#'
+#' @section Files:
+#' Files are read as UTF-8; a file that is not is an error.  A directory is not
+#' scanned recursively.  Only `.R` and `.r` files are scanned; an R Markdown or
+#' Quarto document given by name is an error.  The result is in the byte order
+#' of the file names and then by line, whatever order the files were given
+#' in.
 #'
 #' @param path The files to scan: the root of a package (a directory with a
 #'   `DESCRIPTION` file and an `R` directory), whose `R/*.R` files are scanned
 #'   and reported as `"R/<file>"`; another directory, whose `*.R` files are
-#'   scanned and reported by their names; or the paths of files, reported as
-#'   given.
-#' @param excuses `NULL`, or a data frame with the character columns `file`,
-#'   `fn`, `call` and `reason` (see the section Excuses), as
-#'   [locale_excuse()] makes one.
+#'   scanned and reported by their names; or the paths of `.R` files, reported
+#'   as given, with forward slashes and without `./` steps.
+#' @param excuses `NULL`, or a data frame as [locale_excuse()] makes one (the
+#'   columns `file`, `fn`, `call` and `reason`, and `n`, 1 where it is
+#'   missing).
+#' @param rules The rule groups to look for (see the section Rule groups).
 #' @returns `find_locale_calls()`: a data frame with one row for each reported
 #'   call and each stale excuse, in the order of the files and lines: `file`,
 #'   `line`, `fn`, `call`, `code` (the line of the source) and `why`.  A stale
@@ -83,9 +99,12 @@
 #'
 #'   A `path` that does not exist is an error of class
 #'   `localefree_error_path`, a directory without R files one of class
-#'   `localefree_error_no_files`, a file R cannot parse one of class
-#'   `localefree_error_parse`, and a malformed `excuses` one of class
-#'   `localefree_error_excuses`.
+#'   `localefree_error_no_files`, a file that is not an R file one of class
+#'   `localefree_error_file_type`, a file that is not UTF-8 one of class
+#'   `localefree_error_encoding`, a file R cannot parse one of class
+#'   `localefree_error_parse`, a malformed `excuses` one of class
+#'   `localefree_error_excuses`, and a bad `rules` one of class
+#'   `localefree_error_rules`.
 #' @family source scanner
 #' @export
 #' @examples
@@ -100,18 +119,24 @@
 #' # Excuse a call that orders numbers.
 #' find_locale_calls(file, excuses = locale_excuse(file, "ranks", "sort", "x is numeric"))
 #'
+#' # Only the case functions.
+#' find_locale_calls(file, rules = "case")
+#'
 #' # In a package's tests:
 #' # expect_locale_free(testthat::test_path("..", ".."))
-find_locale_calls <- function(path = ".", excuses = NULL) {
+find_locale_calls <- function(path = ".", excuses = NULL, rules = c("case", "sort", "factor", "stringi", "vctrs")) {
+  rules <- check_rules(rules)
   excuses <- check_excuses(excuses)
   files <- scan_targets(path)
+  selected <- scan_rules()
+  selected <- selected[selected$group %in% rules, , drop = FALSE]
   found <- do.call(rbind, c(
     list(empty_flags()),
-    lapply(seq_len(nrow(files)), scan_one_file, files = files)
+    lapply(seq_len(nrow(files)), scan_one_file, files = files, rules = selected)
   ))
-  excused <- flags_excused(found, excuses)
-  stale <- stale_excuses(found, excuses)
-  out <- rbind(found[!excused, , drop = FALSE], stale)
+  # An excuse for a function no selected group looks for has nothing to excuse.
+  excuses <- excuses[excuses$call %in% selected$name, , drop = FALSE]
+  out <- rbind(apply_excuses(found, excuses), stale_excuses(found, excuses))
   out <- out[lf_order(out$file, out$line, out$call), , drop = FALSE]
   row.names(out) <- NULL
   out
@@ -119,9 +144,9 @@ find_locale_calls <- function(path = ".", excuses = NULL) {
 
 #' @rdname find_locale_calls
 #' @export
-expect_locale_free <- function(path = ".", excuses = NULL) {
+expect_locale_free <- function(path = ".", excuses = NULL, rules = c("case", "sort", "factor", "stringi", "vctrs")) {
   rlang::check_installed("testthat", reason = "to use `expect_locale_free()`.")
-  found <- find_locale_calls(path, excuses)
+  found <- find_locale_calls(path, excuses, rules)
   lines <- ifelse(
     is.na(found$line),
     sprintf("%s: %s", found$file, found$why),
@@ -134,94 +159,156 @@ expect_locale_free <- function(path = ".", excuses = NULL) {
   invisible(found)
 }
 
-#' Excuse a call that find_locale_calls() reports
+#' Excuse calls that find_locale_calls() reports
 #'
 #' Makes the rows of the `excuses` argument of [find_locale_calls()] and
-#' [expect_locale_free()]: each excuses every reported call of `call` in the
-#' function `fn` of `file`.  The arguments are recycled to a common length.
+#' [expect_locale_free()].  A row excuses the calls of `call` in the function
+#' `fn` of `file` while that function holds exactly `n` of them; when it holds
+#' more or fewer, every one of them is reported again, so that a new call added
+#' to an excused function is looked at.  The arguments are recycled to a
+#' common length; a length of zero gives no excuses.
 #'
-#' @param file The file, as [find_locale_calls()] reports it.
-#' @param fn The target of the top-level assignment that holds the call (`""` for
-#'   a call in no assignment), as `find_locale_calls()` reports it.
+#' @section Which function holds a call:
+#' `fn` is the target of the top-level assignment that holds the call: `f` in
+#' `f <- function(x) ...`, and `lst$f` in `lst$f <- function(x) ...`.  A
+#' function defined as a named argument inside that assignment is added after
+#' a `$`: the method `f` of `X <- R6::R6Class("X", public = list(f = function()
+#' ...))` is `X$f`, and so is `f` in `X <- list(f = function() ...)`.  A call in
+#' `setMethod()`, `setGeneric()`, `setReplaceMethod()` or `setValidity()` at
+#' the top level is held by that call with its first two arguments as written,
+#' such as `setMethod("show", "myclass")`.  Anything else at the top level, in
+#' `local()` among them, is `""`; give such code a function of its own to
+#' excuse it precisely.
+#'
+#' @param file The file, as [find_locale_calls()] reports it (`./a.R` and
+#'   `a.R` are the same file).
+#' @param fn The function that holds the call, as [find_locale_calls()]
+#'   reports it (see the section below).
 #' @param call The name of the function called (`"sort"`, `"toupper"`).
-#' @param reason Why the call does not depend on the locale.
-#' @returns A data frame with the columns `file`, `fn`, `call` and `reason`.
-#'   Missing or empty values (but an empty `fn`) are an error of class
-#'   `localefree_error_excuses`.
+#' @param reason Why the calls do not depend on the locale.
+#' @param n How many calls of `call` the function holds, a whole number of 1
+#'   or more.
+#' @returns A data frame with the columns `file`, `fn`, `call`, `reason` and
+#'   `n`.  A value that is not text (or for `n` a count), a missing or empty
+#'   value (but an empty `fn`), or lengths that do not recycle, are an error of
+#'   class `localefree_error_excuses`.
 #' @family source scanner
 #' @export
 #' @examples
 #' rbind(
 #'   locale_excuse("R/a.R", "positions", "order", "integers"),
-#'   locale_excuse("R/b.R", "codes", c("sort", "rank"), "numbers")
+#'   locale_excuse("R/b.R", "codes", c("sort", "rank"), "numbers", n = c(2, 1))
 #' )
-locale_excuse <- function(file, fn, call, reason) {
-  args <- list(file = file, fn = fn, call = call, reason = reason)
+locale_excuse <- function(file, fn, call, reason, n = 1L) {
+  args <- list(file = file, fn = fn, call = call, reason = reason, n = n)
   for (name in names(args)) {
-    if (!is.character(args[[name]]) || length(args[[name]]) == 0L) {
-      lf_abort(sprintf("`%s` must be a character vector.", name), class = "excuses", argument = name)
+    ok <- if (name == "n") is.numeric(args[[name]]) else is.character(args[[name]])
+    if (!ok) {
+      lf_abort(
+        sprintf("`%s` must be %s.", name, if (name == "n") "a count" else "a character vector"),
+        class = "excuses",
+        argument = name
+      )
     }
   }
-  check_excuses(as.data.frame(vctrs::vec_recycle_common(!!!args)))
+  sizes <- lengths(args)
+  size <- if (any(sizes == 0L)) 0L else max(sizes)
+  if (!all(sizes %in% c(1L, size))) {
+    lf_abort(
+      sprintf("The arguments must have length 1 or one common length, not %s.", paste(sizes, collapse = ", ")),
+      class = "excuses"
+    )
+  }
+  check_excuses(as.data.frame(lapply(args, rep_len, length.out = size)))
 }
 
-# The rules: the function, its package, when it is reported, and why.
+# The rule groups, in the order they are documented.
+scan_groups <- c("case", "sort", "factor", "stringi", "vctrs")
+
+# The rules: the function, its package, its group, when it is reported, and
+# why.  `locale_at` is the position of a stringi mapper's `locale` argument.
 scan_rules <- function() {
   case <- "changes case by the session's locale (LC_CTYPE)"
   collate <- "orders text by the session's collation"
+  radix <- paste(collate, 'unless `method = "radix"`')
   stringi_case <- "changes case by stringi's default locale, which follows the session's, unless `locale` names one"
   stringi_collate <- "collates by stringi's default locale, which follows the session's, unless `locale` names one"
   levels <- "sorts the levels of text by the session's collation unless `levels` is given"
+  vctrs <- "orders text with base R's order(), by the session's collation"
   rbind(
-    scan_rule("toupper", "base", "always", case),
-    scan_rule("tolower", "base", "always", case),
-    scan_rule("casefold", "base", "always", case),
-    scan_rule("sort", "base", "radix", paste(collate, 'unless `method = "radix"`')),
-    scan_rule("order", "base", "radix", paste(collate, 'unless `method = "radix"`')),
-    scan_rule("sort.int", "base", "radix", paste(collate, 'unless `method = "radix"`')),
-    scan_rule("sort.list", "base", "radix", paste(collate, 'unless `method = "radix"`')),
-    scan_rule("rank", "base", "always", paste(collate, "(it has no byte-order method)")),
-    scan_rule("xtfrm", "base", "always", paste(collate, "(it has no byte-order method)")),
-    scan_rule("factor", "base", "levels", levels),
-    scan_rule("ordered", "base", "levels", levels),
-    scan_rule("as.factor", "base", "always", "sorts the levels of text by the session's collation"),
-    scan_rule("as.ordered", "base", "always", "sorts the levels of text by the session's collation"),
-    scan_rule("stri_trans_toupper", "stringi", "locale", stringi_case),
-    scan_rule("stri_trans_tolower", "stringi", "locale", stringi_case),
-    scan_rule("stri_trans_totitle", "stringi", "locale", stringi_case),
-    scan_rule("stri_sort", "stringi", "locale", stringi_collate),
-    scan_rule("stri_order", "stringi", "locale", stringi_collate),
-    scan_rule("stri_rank", "stringi", "locale", stringi_collate),
-    scan_rule("stri_cmp", "stringi", "locale", stringi_collate),
-    scan_rule("stri_compare", "stringi", "locale", stringi_collate),
-    scan_rule("stri_cmp_lt", "stringi", "locale", stringi_collate),
-    scan_rule("stri_cmp_le", "stringi", "locale", stringi_collate),
-    scan_rule("stri_cmp_gt", "stringi", "locale", stringi_collate),
-    scan_rule("stri_cmp_ge", "stringi", "locale", stringi_collate),
-    scan_rule("vec_sort", "vctrs", "always", "orders text with base R's order(), by the session's collation"),
-    scan_rule("vec_order", "vctrs", "always", "orders text with base R's order(), by the session's collation")
+    scan_rule("toupper", "base", "case", "literal", case),
+    scan_rule("tolower", "base", "case", "literal", case),
+    scan_rule("casefold", "base", "case", "literal", case),
+    scan_rule("sort", "base", "sort", "radix", radix),
+    scan_rule("order", "base", "sort", "radix", radix),
+    scan_rule("sort.int", "base", "sort", "radix", radix),
+    scan_rule("sort.list", "base", "sort", "radix", radix),
+    scan_rule("sort_by", "base", "sort", "radix", radix),
+    scan_rule("rank", "base", "sort", "always", paste(collate, "(it has no byte-order method)")),
+    scan_rule("xtfrm", "base", "sort", "always", paste(collate, "(it has no byte-order method)")),
+    scan_rule("factor", "base", "factor", "levels", levels),
+    scan_rule("ordered", "base", "factor", "levels", levels),
+    scan_rule("as.factor", "base", "factor", "always", "sorts the levels of text by the session's collation"),
+    scan_rule("as.ordered", "base", "factor", "always", "sorts the levels of text by the session's collation"),
+    scan_rule("stri_trans_toupper", "stringi", "stringi", "locale", stringi_case, locale_at = 2L),
+    scan_rule("stri_trans_tolower", "stringi", "stringi", "locale", stringi_case, locale_at = 2L),
+    scan_rule("stri_trans_totitle", "stringi", "stringi", "locale", stringi_case),
+    scan_rule("stri_sort", "stringi", "stringi", "locale", stringi_collate),
+    scan_rule("stri_order", "stringi", "stringi", "locale", stringi_collate),
+    scan_rule("stri_rank", "stringi", "stringi", "locale", stringi_collate),
+    scan_rule("stri_cmp", "stringi", "stringi", "locale", stringi_collate),
+    scan_rule("stri_compare", "stringi", "stringi", "locale", stringi_collate),
+    scan_rule("stri_cmp_lt", "stringi", "stringi", "locale", stringi_collate),
+    scan_rule("stri_cmp_le", "stringi", "stringi", "locale", stringi_collate),
+    scan_rule("stri_cmp_gt", "stringi", "stringi", "locale", stringi_collate),
+    scan_rule("stri_cmp_ge", "stringi", "stringi", "locale", stringi_collate),
+    scan_rule("vec_sort", "vctrs", "vctrs", "always", vctrs),
+    scan_rule("vec_order", "vctrs", "vctrs", "always", vctrs)
   )
 }
 
-scan_rule <- function(name, package, unless, why) {
-  data.frame(name = name, package = package, unless = unless, why = why)
+scan_rule <- function(name, package, group, unless, why, locale_at = NA_integer_) {
+  data.frame(name = name, package = package, group = group, unless = unless, why = why, locale_at = locale_at)
+}
+
+check_rules <- function(rules, call = rlang::caller_env()) {
+  valid <- is.character(rules) && length(rules) > 0L && !anyNA(rules) && anyDuplicated(rules) == 0L &&
+    all(rules %in% scan_groups)
+  if (!valid) {
+    lf_abort(
+      sprintf(
+        "`rules` must name one or more of the groups %s, without repeats.",
+        paste0('"', scan_groups, '"', collapse = ", ")
+      ),
+      class = "rules",
+      call = call
+    )
+  }
+  rules
 }
 
 # Names common as variables, which are reported only when called: passed as a
 # value, `order` or `factor` is far more often a variable than the function.
 scan_not_passed <- c("order", "rank", "factor", "ordered")
 
+# Functions that take a function, so that a string naming one of the rules'
+# functions among their arguments is that function: `lapply(x, "sort")`.
+scan_takes_function <- c(
+  "match.fun", "get", "get0", "lapply", "sapply", "vapply", "mapply", "Map", "Reduce", "Filter", "Find",
+  "Position", "apply", "tapply", "outer", "Vectorize", "aggregate", "ave", "by", "rapply", "eapply"
+)
+
 # The files to scan, as `path` (read) and `file` (reported).
-scan_targets <- function(path) {
+scan_targets <- function(path, call = rlang::caller_env()) {
   if (!is.character(path) || length(path) == 0L || anyNA(path)) {
-    lf_abort("`path` must be a character vector of paths, without missing values.", class = "path")
+    lf_abort("`path` must be a character vector of paths, without missing values.", class = "path", call = call)
   }
   if (length(path) == 1L && dir.exists(path)) {
     package <- file.exists(file.path(path, "DESCRIPTION")) && dir.exists(file.path(path, "R"))
     dir <- if (package) file.path(path, "R") else path
     names <- lf_sort(list.files(dir, pattern = "[.][Rr]$"))
     if (length(names) == 0L) {
-      lf_abort(sprintf("There are no R files in `%s`.", dir), class = "no_files", path = dir)
+      lf_abort(sprintf("There are no R files in `%s`.", dir), class = "no_files", path = dir, call = call)
     }
     return(data.frame(path = file.path(dir, names), file = if (package) paste0("R/", names) else names))
   }
@@ -233,10 +320,38 @@ scan_targets <- function(path) {
         x = sprintf("Not a file: %s.", paste0("`", missing, "`", collapse = ", "))
       ),
       class = "path",
-      path = missing
+      path = missing,
+      call = call
     )
   }
-  data.frame(path = path, file = path)
+  other <- path[!grepl("[.][Rr]$", path)]
+  if (length(other) > 0L) {
+    lf_abort(
+      c(
+        "Only R source files (`.R` or `.r`) can be scanned.",
+        x = sprintf("Not an R file: %s.", paste0("`", other, "`", collapse = ", ")),
+        i = "An R Markdown or Quarto document holds R code in chunks; scan the R files it sources."
+      ),
+      class = "file_type",
+      path = other,
+      call = call
+    )
+  }
+  data.frame(path = path, file = file_label(path))
+}
+
+# A path as it is reported and matched: forward slashes, and without "./"
+# steps, so that "./a.R" and "a.R" are the same file.
+file_label <- function(path) {
+  label <- gsub("\\\\", "/", path)
+  label <- gsub("/+", "/", label)
+  repeat {
+    shorter <- sub("(^|/)\\./", "\\1", label)
+    if (identical(shorter, label)) {
+      return(label)
+    }
+    label <- shorter
+  }
 }
 
 empty_flags <- function() {
@@ -247,13 +362,12 @@ empty_flags <- function() {
 }
 
 # The reported calls of file `i` of `files`.
-scan_one_file <- function(i, files) {
+scan_one_file <- function(i, files, rules) {
   lines <- readLines(files$path[i], encoding = "UTF-8", warn = FALSE)
   pd <- parse_data(lines, files$file[i])
-  if (is.null(pd)) {
+  if (is.null(pd) || nrow(rules) == 0L) {
     return(empty_flags())
   }
-  rules <- scan_rules()
   sites <- rbind(called_sites(pd, rules), passed_sites(pd, rules), do_call_sites(pd, rules), string_sites(pd, rules))
   if (nrow(sites) == 0L) {
     return(empty_flags())
@@ -269,6 +383,19 @@ scan_one_file <- function(i, files) {
 }
 
 parse_data <- function(lines, file) {
+  bad <- which(!validUTF8(lines))
+  if (length(bad) > 0L) {
+    lf_abort(
+      c(
+        sprintf("`%s` is not UTF-8 text.", file),
+        x = sprintf("Line %d is not valid UTF-8.", bad[1L]),
+        i = "Sources are read as UTF-8; convert the file, for example with `iconv()`."
+      ),
+      class = "encoding",
+      path = file,
+      call = NULL
+    )
+  }
   exprs <- tryCatch(
     parse(text = lines, keep.source = TRUE, encoding = "UTF-8"),
     error = function(e) {
@@ -315,10 +442,36 @@ called_site_reported <- function(i, calls, pd, rules) {
   args <- call_arguments(pd, call_id)
   switch(rule$unless,
     always = TRUE,
-    radix = !identical(string_value(args$value[args$name == "method"]), "radix"),
+    literal = !safe_case_literal(argument_value(args, "x", 1L)),
+    radix = !is_radix(argument_value(args, "method", NA_integer_)),
     levels = !("levels" %in% args$name || sum(args$name == "") >= 2L),
-    locale = !named_locale(string_value(args$value[args$name == "locale"]))
+    locale = !named_locale(argument_value(args, "locale", rule$locale_at))
   )
+}
+
+# The value of the string constant given for argument `name`, by name or (when
+# `position` is not NA) as the `position`-th argument without a name; NA when
+# it is not a string constant.
+argument_value <- function(args, name, position) {
+  value <- args$value[args$name == name]
+  if (length(value) == 0L && !is.na(position)) {
+    value <- args$value[args$name == ""][position]
+  }
+  if (length(value) != 1L || is.na(value)) NA_character_ else value
+}
+
+# Whether `method` names the radix method, as match.arg() reads it: "radix"
+# or a prefix of it ("r", "ra"), no other method beginning with "r".
+is_radix <- function(method) {
+  !is.na(method) && nzchar(method) && startsWith("radix", method)
+}
+
+# Whether the text a case function is given is a literal whose case is the
+# same in every locale: ASCII without the letters i and I, the only ASCII
+# letters a locale maps otherwise (Turkish and Azeri map i to the dotted
+# capital I, U+0130, and I to the dotless i, U+0131).
+safe_case_literal <- function(text) {
+  !is.na(text) && all(utf8ToInt(text) < 128L) && !grepl("[iI]", text)
 }
 
 # Whether `locale` (a string from the source, or NA) names a locale that
@@ -390,16 +543,31 @@ do_call_first <- function(id, pd) {
   if (nrow(inner) != 1L) NULL else inner
 }
 
-# A string that is exactly the name of a case function (`match.fun("toupper")`,
-# `sapply(x, "tolower")`); the ordering names are common string values.
+# A string that is exactly the name of a rule's function: anywhere for the case
+# functions (`match.fun("toupper")`, `sapply(x, "tolower")`), and for the
+# others, whose names are common string values ("sort", "order"), where a
+# function that takes a function is given it (`lapply(x, "sort")`).
 string_sites <- function(pd, rules) {
   case <- rules$name[grepl("upper|lower|casefold|totitle", rules$name)]
   strings <- pd[pd$token == "STR_CONST", , drop = FALSE]
   strings$name <- bare_name(strings$text)
-  strings <- strings[strings$name %in% case & !in_do_call_first(strings$id, pd), , drop = FALSE]
+  named <- strings$name %in% case |
+    (strings$name %in% rules$name & vapply(strings$id, string_given_as_function, logical(1L), pd = pd))
+  strings <- strings[named & !in_do_call_first(strings$id, pd), , drop = FALSE]
   rule <- rules[match(strings$name, rules$name), , drop = FALSE]
   why <- paste0(rule$why, "; named in a string, its arguments cannot be read", recycle0 = TRUE)
   site_rows(strings$id, strings$line1, strings$name, why)
+}
+
+# Whether the string `id` is an argument of a call of a function that takes a
+# function.
+string_given_as_function <- function(id, pd) {
+  call_id <- pd$parent[pd$id == pd$parent[pd$id == id]]
+  if (length(call_id) == 0L || call_id == 0L) {
+    return(FALSE)
+  }
+  head <- children(pd, children(pd, call_id)$id[1L])
+  any(head$token == "SYMBOL_FUNCTION_CALL" & head$text %in% scan_takes_function)
 }
 
 # Whether each string is the first argument of a do.call(), which do_call_sites() reports.
@@ -445,18 +613,25 @@ call_arguments <- function(pd, call_id) {
   data.frame(name = names, value = values)
 }
 
-# The text of a string constant that is the whole of expression `id`, NA otherwise.
+# The value of a string constant that is the whole of expression `id`, or
+# the one argument of c() there (`c("radix")`), NA otherwise.
 constant_text <- function(pd, id) {
   inner <- children(pd, id)
-  if (nrow(inner) == 1L && inner$token == "STR_CONST") inner$text else NA_character_
+  if (nrow(inner) == 1L && inner$token == "STR_CONST") {
+    return(string_constant(inner$text))
+  }
+  head <- if (nrow(inner) == 4L && inner$token[1L] == "expr") children(pd, inner$id[1L]) else NULL
+  if (!is.null(head) && identical(head$text, "c") && inner$token[3L] == "expr") {
+    return(constant_text(pd, inner$id[3L]))
+  }
+  NA_character_
 }
 
-# The value of the source text of one string constant, NA for none.
-string_value <- function(text) {
-  if (length(text) != 1L || is.na(text)) {
-    return(NA_character_)
-  }
-  bare_name(text)
+# The value of the source text of one string constant, its escapes read.
+# Parsing a single string token runs no code.
+string_constant <- function(token) {
+  value <- parse(text = token, keep.source = FALSE)[[1L]]
+  enc2utf8(value)
 }
 
 children <- function(pd, id) {
@@ -496,32 +671,74 @@ is_assigned <- function(pd, id) {
     (any(kids$token == "RIGHT_ASSIGN") && identical(exprs[length(exprs)], expr))
 }
 
-# The name of the top-level function that holds token `id`: the target of the
-# top-level assignment it is in (`f` in `f <- function(x) ...`, `lst$f` in
-# `lst$f <- ...`), "" for code that is in no assignment.
+# The function that holds token `id`, as locale_excuse() documents it: the
+# target of the top-level assignment it is in, with the name of a function
+# defined as a named argument inside it (`X$f`), or the S4 definition it is in;
+# "" otherwise.
 enclosing_function <- function(id, pd) {
-  current <- id
-  top <- id
-  while (current != 0L) {
-    top <- current
-    current <- pd$parent[pd$id == current]
-  }
+  path <- ancestors(pd, id)
+  top <- path[length(path)]
   kids <- children(pd, top)
   if (!any(kids$token %in% c("LEFT_ASSIGN", "EQ_ASSIGN"))) {
-    return("")
+    return(s4_definition(pd, kids))
   }
-  bare_name(pd$text[pd$id == kids$id[kids$token == "expr"][1L]])
+  name <- bare_name(pd$text[pd$id == kids$id[kids$token == "expr"][1L]])
+  method <- named_function_argument(pd, path)
+  if (is.na(method)) name else paste0(name, "$", method)
 }
 
-check_excuses <- function(excuses) {
-  if (is.null(excuses)) {
-    return(data.frame(file = character(), fn = character(), call = character(), reason = character()))
+# The ids from token `id` up to its top-level expression.
+ancestors <- function(pd, id) {
+  path <- integer()
+  current <- id
+  while (current != 0L) {
+    path <- c(path, current)
+    current <- pd$parent[pd$id == current]
   }
+  path
+}
+
+# The name of the outermost function in `path` that is defined as a named
+# argument of a call (`f` in `list(f = function() ...)`), NA when none is.
+named_function_argument <- function(pd, path) {
+  found <- NA_character_
+  for (id in path) {
+    if (!any(pd$token[pd$parent == id] == "FUNCTION")) {
+      next
+    }
+    siblings <- children(pd, pd$parent[pd$id == id])
+    at <- which(siblings$id == id)
+    if (at > 2L && siblings$token[at - 1L] == "EQ_SUB" && siblings$token[at - 2L] %in% c("SYMBOL_SUB", "STR_CONST")) {
+      found <- bare_name(siblings$text[at - 2L])
+    }
+  }
+  found
+}
+
+# "setMethod(<first argument>, <second argument>)" for a top-level S4
+# definition (`kids` are the tokens of the top-level expression), "" for
+# anything else.
+s4_definition <- function(pd, kids) {
+  head <- if (nrow(kids) > 0L && kids$token[1L] == "expr") children(pd, kids$id[1L]) else NULL
+  definers <- c("setMethod", "setGeneric", "setReplaceMethod", "setValidity")
+  if (is.null(head) || !any(head$token == "SYMBOL_FUNCTION_CALL" & head$text %in% definers)) {
+    return("")
+  }
+  args <- kids$id[kids$token == "expr"][-1L]
+  shown <- pd$text[match(utils::head(args, 2L), pd$id)]
+  sprintf("%s(%s)", head$text[head$token == "SYMBOL_FUNCTION_CALL"], paste(shown, collapse = ", "))
+}
+
+check_excuses <- function(excuses, call = rlang::caller_env()) {
   columns <- c("file", "fn", "call", "reason")
+  if (is.null(excuses)) {
+    return(data.frame(file = character(), fn = character(), call = character(), reason = character(), n = integer()))
+  }
   if (!is.data.frame(excuses) || !all(columns %in% names(excuses))) {
     lf_abort(
-      "`excuses` must be a data frame with the columns `file`, `fn`, `call` and `reason`.",
-      class = "excuses"
+      "`excuses` must be a data frame with the columns `file`, `fn`, `call` and `reason`, and optionally `n`.",
+      class = "excuses",
+      call = call
     )
   }
   for (column in columns) {
@@ -531,20 +748,54 @@ check_excuses <- function(excuses) {
       lf_abort(
         sprintf("`excuses$%s` must be text without missing%s values.", column, if (column == "fn") "" else " or empty"),
         class = "excuses",
-        argument = column
+        argument = column,
+        call = call
       )
     }
   }
-  excuses[columns]
-}
-
-flags_excused <- function(found, excuses) {
-  site_key(found) %in% site_key(excuses)
+  n <- if ("n" %in% names(excuses)) excuses$n else rep(1L, nrow(excuses))
+  if (!is.numeric(n) || anyNA(n) || any(n < 1 | n != round(n))) {
+    lf_abort("`excuses$n` must be whole numbers of 1 or more.", class = "excuses", argument = "n", call = call)
+  }
+  out <- data.frame(
+    file = file_label(excuses$file), fn = excuses$fn, call = excuses$call, reason = excuses$reason, n = as.integer(n)
+  )
+  if (anyDuplicated(site_key(out)) > 0L) {
+    lf_abort(
+      "`excuses` must not name the same file, function and call twice; give the count in `n`.",
+      class = "excuses",
+      call = call
+    )
+  }
+  out
 }
 
 # One string for the file, function and call of each row; "\r" is in no name.
 site_key <- function(rows) {
   paste(rows$file, rows$fn, rows$call, sep = "\r")
+}
+
+# The reported calls that no excuse covers: those with no excuse, and every
+# call of an excused name in a function that holds a different number of them
+# than its excuse states.
+apply_excuses <- function(found, excuses) {
+  keys <- site_key(found)
+  counts <- table(keys)
+  at <- match(keys, site_key(excuses))
+  expected <- excuses$n[at]
+  held <- as.integer(counts[keys])
+  covered <- !is.na(at) & expected == held
+  mismatch <- !is.na(at) & !covered
+  found$why[mismatch] <- sprintf(
+    "%s; the excuse for %s is for %d %s, but it holds %d (the excuse says: %s)",
+    found$why[mismatch], holder(found$fn[mismatch]), expected[mismatch],
+    ifelse(expected[mismatch] == 1L, "call", "calls"), held[mismatch], excuses$reason[at[mismatch]]
+  )
+  found[!covered, , drop = FALSE]
+}
+
+holder <- function(fn) {
+  ifelse(nzchar(fn), paste0(fn, "()"), "the top level")
 }
 
 stale_excuses <- function(found, excuses) {
@@ -558,7 +809,7 @@ stale_excuses <- function(found, excuses) {
     code = rep(NA_character_, nrow(stale)),
     why = sprintf(
       "stale excuse: %s holds no reported call of %s() (the excuse says: %s)",
-      ifelse(nzchar(stale$fn), paste0(stale$fn, "()"), "the top level"), stale$call, stale$reason
+      holder(stale$fn), stale$call, stale$reason
     )
   )
 }

@@ -5,20 +5,30 @@
 \alias{expect_locale_free}
 \title{Find calls whose result depends on the locale}
 \usage{
-find_locale_calls(path = ".", excuses = NULL)
+find_locale_calls(
+  path = ".",
+  excuses = NULL,
+  rules = c("case", "sort", "factor", "stringi", "vctrs")
+)
 
-expect_locale_free(path = ".", excuses = NULL)
+expect_locale_free(
+  path = ".",
+  excuses = NULL,
+  rules = c("case", "sort", "factor", "stringi", "vctrs")
+)
 }
 \arguments{
 \item{path}{The files to scan: the root of a package (a directory with a
 \code{DESCRIPTION} file and an \code{R} directory), whose \verb{R/*.R} files are scanned
 and reported as \code{"R/<file>"}; another directory, whose \verb{*.R} files are
-scanned and reported by their names; or the paths of files, reported as
-given.}
+scanned and reported by their names; or the paths of \code{.R} files, reported
+as given, with forward slashes and without \verb{./} steps.}
 
-\item{excuses}{\code{NULL}, or a data frame with the character columns \code{file},
-\code{fn}, \code{call} and \code{reason} (see the section Excuses), as
-\code{\link[=locale_excuse]{locale_excuse()}} makes one.}
+\item{excuses}{\code{NULL}, or a data frame as \code{\link[=locale_excuse]{locale_excuse()}} makes one (the
+columns \code{file}, \code{fn}, \code{call} and \code{reason}, and \code{n}, 1 where it is
+missing).}
+
+\item{rules}{The rule groups to look for (see the section Rule groups).}
 }
 \value{
 \code{find_locale_calls()}: a data frame with one row for each reported
@@ -31,54 +41,61 @@ it returns the data frame invisibly.
 
 A \code{path} that does not exist is an error of class
 \code{localefree_error_path}, a directory without R files one of class
-\code{localefree_error_no_files}, a file R cannot parse one of class
-\code{localefree_error_parse}, and a malformed \code{excuses} one of class
-\code{localefree_error_excuses}.
+\code{localefree_error_no_files}, a file that is not an R file one of class
+\code{localefree_error_file_type}, a file that is not UTF-8 one of class
+\code{localefree_error_encoding}, a file R cannot parse one of class
+\code{localefree_error_parse}, a malformed \code{excuses} one of class
+\code{localefree_error_excuses}, and a bad \code{rules} one of class
+\code{localefree_error_rules}.
 }
 \description{
 Scans R source files for calls that change case by the session's locale
 or order text by the session's collation, and reports each with the reason.
 It reads the files with base R's parser (the parse data, not text
-matching), so a call in a comment or a string is not reported, and a name
-is found whether it is called, written in backticks, passed as a function
-(\code{lapply(x, toupper)}), named in \code{\link[=do.call]{do.call()}}, or, for the case functions,
-named in a string (\code{match.fun("toupper")}).  Member access such as
+matching), so a call in a comment, a roxygen \verb{@examples} block or a string
+is not reported, and a name is found whether it is called, written in
+backticks, passed as a function (\code{lapply(x, toupper)}), named in
+\code{\link[=do.call]{do.call()}}, or named in a string (see below).  Member access such as
 \code{x$sort} is not a call.  A call qualified with another package's namespace
 (\code{mypkg::sort()}) is not reported.
 }
-\section{What is reported}{
+\section{Rule groups}{
 
-Reported always:
+\code{rules} selects the groups to look for, so that a package can adopt the
+scanner one group at a time:
 \itemize{
-\item \code{\link[=toupper]{toupper()}}, \code{\link[=tolower]{tolower()}} and \code{\link[=casefold]{casefold()}}: case follows the session's
-locale (\code{LC_CTYPE}).
-\item \code{\link[=rank]{rank()}} and \code{\link[=xtfrm]{xtfrm()}}: text is ranked by the session's collation, and
-neither has a byte-order option.
-\item \code{\link[=as.factor]{as.factor()}} and \code{\link[=as.ordered]{as.ordered()}}: the levels of text are sorted by the
-session's collation.
-\item \code{vctrs::vec_sort()} and \code{vctrs::vec_order()}: vctrs orders text with base
-R's \code{order()}, by the session's collation.
+\item \code{"case"}: \code{\link[=toupper]{toupper()}}, \code{\link[=tolower]{tolower()}} and \code{\link[=casefold]{casefold()}}, whose case follows
+the session's locale (\code{LC_CTYPE}).  A call whose text is a literal of
+ASCII letters other than \code{i} and \code{I} (\code{toupper("abc")}) is not reported:
+those are the only ASCII letters a locale maps otherwise (Turkish and
+Azeri map \code{i} to the dotted capital I and \code{I} to the dotless i).
+\item \code{"sort"}: \code{\link[=sort]{sort()}}, \code{\link[=order]{order()}}, \code{\link[=sort.int]{sort.int()}}, \code{\link[=sort.list]{sort.list()}} and
+\code{sort_by()} (R 4.4 and later), unless the radix method is written in the
+call (\code{method = "radix"}, a prefix of it as \code{match.arg()} reads it, or
+\code{c("radix")}): the radix method sorts text by its bytes.  \code{\link[=rank]{rank()}} and
+\code{\link[=xtfrm]{xtfrm()}} always: neither has a byte-order method.
+\item \code{"factor"}: \code{\link[=factor]{factor()}} and \code{\link[=ordered]{ordered()}} unless \code{levels} is given (by name,
+or as the second argument), and \code{\link[=as.factor]{as.factor()}} and \code{\link[=as.ordered]{as.ordered()}} always:
+the levels of text are sorted by the session's collation.
+\item \code{"stringi"}: stringi's case mappers (\code{stri_trans_toupper()},
+\code{stri_trans_tolower()}, \code{stri_trans_totitle()}) and collators
+(\code{stri_sort()}, \code{stri_order()}, \code{stri_rank()}, \code{stri_cmp()},
+\code{stri_compare()}, \code{stri_cmp_lt()}, \code{stri_cmp_le()}, \code{stri_cmp_gt()},
+\code{stri_cmp_ge()}), unless the locale is a string that names one (\verb{locale =}, or the second argument of \code{stri_trans_toupper()} and
+\code{stri_trans_tolower()}): stringi reads a missing locale, \code{""}, \code{"root"}
+and \code{"und"} as its default locale, which is set from the session's.  A
+named locale makes the result the same on every machine with the same ICU
+version.
+\item \code{"vctrs"}: \code{vctrs::vec_sort()} and \code{vctrs::vec_order()}, which order text
+with base R's \code{order()}, by the session's collation.
 }
 
-Reported unless an argument makes the call locale-free:
-\itemize{
-\item \code{\link[=sort]{sort()}}, \code{\link[=order]{order()}}, \code{\link[=sort.int]{sort.int()}} and \code{\link[=sort.list]{sort.list()}}, unless
-\code{method = "radix"} is written in the call (the radix method sorts text by
-its bytes).
-\item \code{\link[=factor]{factor()}} and \code{\link[=ordered]{ordered()}}, unless \code{levels} is given (by name, or as the
-second argument).
-\item stringi's case mappers (\code{stri_trans_toupper()}, \code{stri_trans_tolower()},
-\code{stri_trans_totitle()}) and collators (\code{stri_sort()}, \code{stri_order()},
-\code{stri_rank()}, \code{stri_cmp()}, \code{stri_compare()}, \code{stri_cmp_lt()},
-\code{stri_cmp_le()}, \code{stri_cmp_gt()}, \code{stri_cmp_ge()}), unless \verb{locale =} is
-a string that names a locale: stringi reads a missing locale, \code{""},
-\code{"root"} and \code{"und"} as its default locale, which is set from the
-session's.  A named locale makes the result the same on every machine
-with the same ICU version.
-}
-
-A name passed as a function, named in \code{\link[=do.call]{do.call()}} or named in a string is
-reported in every case, since its arguments cannot be read.
+A name passed as a function, or named in \code{\link[=do.call]{do.call()}}, is reported whatever
+its arguments, since they cannot be read.  A string that is exactly one of
+the names is reported anywhere for the case functions (\code{match.fun("toupper")})
+and, for the others, whose names are common string values (\code{"sort"},
+\code{"order"}), where it is an argument of a function that takes a function
+(\code{lapply(x, "sort")}, \code{match.fun("order")}, \code{get("rank")}).
 }
 
 \section{What cannot be judged from the source}{
@@ -101,12 +118,23 @@ locale \code{"en"} by default).
 
 A call that is reported but does not depend on the locale (\code{sort()} of
 numbers, or a call in the definition of a locale-free helper) is excused by
-a row of \code{excuses}: the \code{file} as it is reported, the function \code{fn} that
-holds the call (the target of the top-level assignment that holds it, as
-\code{f} in \code{f <- function(x) ...}; \code{""} for a call in no assignment), the
-\code{call} (the function's name) and the \code{reason}.  A row excuses
-every reported call of that name in that function.  A row that excuses
-nothing is reported as a stale excuse, so the list cannot outlive the code.
+a row of \code{excuses}, made with \code{\link[=locale_excuse]{locale_excuse()}}: the \code{file} as it is
+reported, the function \code{fn} that holds the call, the \code{call} (the function's
+name), the \code{reason}, and \code{n}, how many calls of that name the function
+holds.  While the function holds exactly \code{n} of them they are excused; when
+it holds more or fewer, every one is reported again, so a call added to an
+excused function is seen.  A row that excuses nothing is reported as a
+stale excuse, so the list cannot outlive the code; a row for a function
+that no selected group looks for is ignored.
+}
+
+\section{Files}{
+
+Files are read as UTF-8; a file that is not is an error.  A directory is not
+scanned recursively.  Only \code{.R} and \code{.r} files are scanned; an R Markdown or
+Quarto document given by name is an error.  The result is in the byte order
+of the file names and then by line, whatever order the files were given
+in.
 }
 
 \examples{
@@ -120,6 +148,9 @@ find_locale_calls(file)
 
 # Excuse a call that orders numbers.
 find_locale_calls(file, excuses = locale_excuse(file, "ranks", "sort", "x is numeric"))
+
+# Only the case functions.
+find_locale_calls(file, rules = "case")
 
 # In a package's tests:
 # expect_locale_free(testthat::test_path("..", ".."))

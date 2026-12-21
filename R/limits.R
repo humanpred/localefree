@@ -76,8 +76,11 @@ localefree_limits <- function() {
     limit_row('match("a", x)', "no locale involved", NA, note = "also `%in%`"),
     limit_row('intersect(x, c("a", "B"))', "no locale involved", TRUE, note = "also `setdiff()`"),
     limit_row('setdiff(x, "a")', "no locale involved", TRUE),
-    limit_row('local({ f <- tempfile(); saveRDS(x, f); readRDS(f) })', "no locale involved", TRUE),
-    limit_row('eval(str2lang(paste(deparse(x), collapse = "")))', "no locale involved", TRUE, note = "`dput()` and `dget()`"),
+    limit_row("local({ f <- tempfile(); saveRDS(x, f); readRDS(f) })", "no locale involved", TRUE),
+    limit_row(
+      'eval(str2lang(paste(deparse(x), collapse = "")))', "no locale involved", TRUE,
+      note = "`dput()` and `dget()`"
+    ),
     limit_row('chartr("a", "A", x)', "no locale involved", TRUE),
     limit_row(
       'c("z", x)', "drops the class", FALSE,
@@ -88,7 +91,7 @@ localefree_limits <- function() {
     limit_row('c(factor("q"), x)', "drops the class", FALSE, note = "the factor becomes its code, `\"1\"`"),
     limit_row('union(x, "z")', "drops the class", FALSE),
     limit_row(
-      'local({ f <- tempfile(); utils::write.csv(data.frame(k = x), f, row.names = FALSE); utils::read.csv(f)$k })',
+      "local({ f <- tempfile(); utils::write.csv(data.frame(k = x), f, row.names = FALSE); utils::read.csv(f)$k })",
       "drops the class", FALSE,
       note = "a file holds text, not the class"
     ),

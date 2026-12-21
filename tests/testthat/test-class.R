@@ -169,7 +169,7 @@ test_that("a logical NA compared with the class is missing text, as == reads it"
   x <- localefree(c("b", "B"))
   expect_identical(x < NA, c(NA, NA))
   expect_identical(NA >= x, c(NA, NA))
-  expect_identical(x == NA, c(NA, NA))
+  expect_identical(x == NA, c(NA, NA)) # nolint: equals_na_linter. The comparison is the point.
   expect_identical(x < NA_character_, c(NA, NA))
   expect_identical(lf_lt(c(p = "a"), NA), c(p = NA))
   expect_identical(lf_ge(NA, "a"), NA)
