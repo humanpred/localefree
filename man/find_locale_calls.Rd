@@ -5,17 +5,9 @@
 \alias{expect_locale_free}
 \title{Find calls whose result depends on the locale}
 \usage{
-find_locale_calls(
-  path = ".",
-  excuses = NULL,
-  rules = c("case", "sort", "factor", "stringi", "vctrs")
-)
+find_locale_calls(path = ".", excuses = NULL, rules = "case")
 
-expect_locale_free(
-  path = ".",
-  excuses = NULL,
-  rules = c("case", "sort", "factor", "stringi", "vctrs")
-)
+expect_locale_free(path = ".", excuses = NULL, rules = "case")
 }
 \arguments{
 \item{path}{The files to scan: the root of a package (a directory with a
@@ -28,7 +20,9 @@ as given, with forward slashes and without \verb{./} steps.}
 columns \code{file}, \code{fn}, \code{call} and \code{reason}, and \code{n}, 1 where it is
 missing).}
 
-\item{rules}{The rule groups to look for (see the section Rule groups).}
+\item{rules}{The rule groups to look for: \code{"case"} (the default), any of
+\code{"case"}, \code{"sort"}, \code{"factor"}, \code{"stringi"} and \code{"vctrs"}, or \code{"all"}
+(see the section Rule groups).}
 }
 \value{
 \code{find_locale_calls()}: a data frame with one row for each reported
@@ -61,14 +55,23 @@ backticks, passed as a function (\code{lapply(x, toupper)}), named in
 }
 \section{Rule groups}{
 
-\code{rules} selects the groups to look for, so that a package can adopt the
-scanner one group at a time:
+\code{rules} selects the groups to look for.  By default only \code{"case"} is looked
+for: calls that order text, make factors of it or collate it are \strong{not}
+reported unless their groups are named.  \code{rules = "all"} looks for every
+group, including any group a later version adds; a package can also adopt
+the groups one at a time by naming them.
 \itemize{
-\item \code{"case"}: \code{\link[=toupper]{toupper()}}, \code{\link[=tolower]{tolower()}} and \code{\link[=casefold]{casefold()}}, whose case follows
-the session's locale (\code{LC_CTYPE}).  A call whose text is a literal of
-ASCII letters other than \code{i} and \code{I} (\code{toupper("abc")}) is not reported:
-those are the only ASCII letters a locale maps otherwise (Turkish and
-Azeri map \code{i} to the dotted capital I and \code{I} to the dotless i).
+\item \code{"case"} (the default): \code{\link[=toupper]{toupper()}}, \code{\link[=tolower]{tolower()}} and \code{\link[=casefold]{casefold()}}, whose
+case follows the session's locale (\code{LC_CTYPE}), and stringi's case
+mappers (\code{stri_trans_toupper()}, \code{stri_trans_tolower()},
+\code{stri_trans_totitle()}) unless the locale is a string that names one
+(\verb{locale =}, or the second argument of \code{stri_trans_toupper()} and
+\code{stri_trans_tolower()}): stringi reads a missing locale, \code{""}, \code{"root"}
+and \code{"und"} as its default locale, which is set from the session's.  A
+call of base R's case functions whose text is a literal of ASCII letters
+other than \code{i} and \code{I} (\code{toupper("abc")}) is not reported: those are the
+only ASCII letters a locale maps otherwise (Turkish and Azeri map \code{i} to
+the dotted capital I and \code{I} to the dotless i).
 \item \code{"sort"}: \code{\link[=sort]{sort()}}, \code{\link[=order]{order()}}, \code{\link[=sort.int]{sort.int()}}, \code{\link[=sort.list]{sort.list()}} and
 \code{sort_by()} (R 4.4 and later), unless the radix method is written in the
 call (\code{method = "radix"}, a prefix of it as \code{match.arg()} reads it, or
@@ -77,15 +80,11 @@ call (\code{method = "radix"}, a prefix of it as \code{match.arg()} reads it, or
 \item \code{"factor"}: \code{\link[=factor]{factor()}} and \code{\link[=ordered]{ordered()}} unless \code{levels} is given (by name,
 or as the second argument), and \code{\link[=as.factor]{as.factor()}} and \code{\link[=as.ordered]{as.ordered()}} always:
 the levels of text are sorted by the session's collation.
-\item \code{"stringi"}: stringi's case mappers (\code{stri_trans_toupper()},
-\code{stri_trans_tolower()}, \code{stri_trans_totitle()}) and collators
-(\code{stri_sort()}, \code{stri_order()}, \code{stri_rank()}, \code{stri_cmp()},
-\code{stri_compare()}, \code{stri_cmp_lt()}, \code{stri_cmp_le()}, \code{stri_cmp_gt()},
-\code{stri_cmp_ge()}), unless the locale is a string that names one (\verb{locale =}, or the second argument of \code{stri_trans_toupper()} and
-\code{stri_trans_tolower()}): stringi reads a missing locale, \code{""}, \code{"root"}
-and \code{"und"} as its default locale, which is set from the session's.  A
-named locale makes the result the same on every machine with the same ICU
-version.
+\item \code{"stringi"}: stringi's collators (\code{stri_sort()}, \code{stri_order()},
+\code{stri_rank()}, \code{stri_cmp()}, \code{stri_compare()}, \code{stri_cmp_lt()},
+\code{stri_cmp_le()}, \code{stri_cmp_gt()}, \code{stri_cmp_ge()}) unless \verb{locale =} is a
+string that names a locale, for the same reason.  A named locale makes
+the result the same on every machine with the same ICU version.
 \item \code{"vctrs"}: \code{vctrs::vec_sort()} and \code{vctrs::vec_order()}, which order text
 with base R's \code{order()}, by the session's collation.
 }
@@ -147,13 +146,14 @@ writeLines(c(
 find_locale_calls(file)
 
 # Excuse a call that orders numbers.
-find_locale_calls(file, excuses = locale_excuse(file, "ranks", "sort", "x is numeric"))
+find_locale_calls(file, excuses = locale_excuse(file, "ranks", "sort", "x is numeric"), rules = "all")
 
-# Only the case functions.
-find_locale_calls(file, rules = "case")
+# Every group, so the sort() calls too.
+find_locale_calls(file, rules = "all")
 
 # In a package's tests:
 # expect_locale_free(testthat::test_path("..", ".."))
+# expect_locale_free(testthat::test_path("..", ".."), excuses, rules = "all")
 }
 \seealso{
 Other source scanner:

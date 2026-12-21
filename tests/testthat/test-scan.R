@@ -42,7 +42,7 @@ test_that("the case functions are found however they are called, and not in comm
     "  bb <- stringi::stri_trans_toupper(x, locale = loc)",
     "}"
   ))
-  found <- find_locale_calls(root)
+  found <- find_locale_calls(root, rules = "all")
   expect_identical(found$line, c(2L, 3L, 4L, 6L, 7L, 13L, 14L, 15L, 16L, 17L, 18L, 19L, 23L, 26L))
   expect_identical(
     found$call,
@@ -87,7 +87,7 @@ test_that("the ordering functions are found unless the radix method is written",
     "  u <- sort(x, method = t)",
     "}"
   ))
-  found <- find_locale_calls(root)
+  found <- find_locale_calls(root, rules = "all")
   expect_identical(found$line, c(2L, 3L, 4L, 5L, 8L, 9L, 10L, 11L, 17L, 18L, 21L, 23L))
   expect_identical(
     found$call,
@@ -110,7 +110,7 @@ test_that("factor() is found without levels, and stringi and vctrs orderings wit
     "k <- factor(x = x, levels = l)",
     "l <- as.ordered(x)"
   ))
-  found <- find_locale_calls(root)
+  found <- find_locale_calls(root, rules = "all")
   expect_identical(found$line, c(1L, 4L, 5L, 6L, 8L, 9L, 10L, 12L))
   # A call outside a function is reported under the target of its assignment.
   expect_identical(found$fn, c("a", "d", "e", "f", "h", "i", "j", "l"))
@@ -128,7 +128,7 @@ test_that("names at the top level and do.call() without a readable target", {
     "do.call(get_fun(), list(x))",
     "do.call(rank)"
   ))
-  found <- find_locale_calls(root)
+  found <- find_locale_calls(root, rules = "all")
   expect_identical(found$line, c(1L, 2L, 5L))
   expect_identical(found$call, c("toupper", "toupper", "rank"))
   expect_identical(found$fn, c("", "", ""))
@@ -144,7 +144,7 @@ test_that("the function holding a call is named by its top-level assignment", {
     "toupper(1)",
     "lst$f <- function(x) sort(x)"
   ))
-  found <- find_locale_calls(root)
+  found <- find_locale_calls(root, rules = "all")
   expect_identical(found$fn, c("outer", "quoted", "", "lst$f"))
 })
 
@@ -154,7 +154,7 @@ test_that("excuses remove the calls they name and stale excuses are reported", {
     "g <- function(x) c(sort(x), order(x))",
     "h <- function(x) toupper(x)"
   ), package = TRUE)
-  found <- find_locale_calls(root)
+  found <- find_locale_calls(root, rules = "all")
   expect_identical(found$file, rep("R/a.R", 4L))
   excuses <- rbind(
     locale_excuse("R/a.R", "g", c("sort", "order"), "numbers"),
@@ -162,7 +162,7 @@ test_that("excuses remove the calls they name and stale excuses are reported", {
     locale_excuse("R/a.R", "gone", "sort", "an old reason"),
     locale_excuse("R/b.R", "h", "toupper", "a typo in the file")
   )
-  left <- find_locale_calls(root, excuses)
+  left <- find_locale_calls(root, excuses, rules = "all")
   expect_identical(left$line, c(3L, NA, NA))
   expect_identical(left$call, c("toupper", "sort", "toupper"))
   expect_identical(left$file, c("R/a.R", "R/a.R", "R/b.R"))
@@ -171,7 +171,7 @@ test_that("excuses remove the calls they name and stale excuses are reported", {
     "stale excuse: gone() holds no reported call of sort() (the excuse says: an old reason)"
   )
   expect_identical(left$code[2L], NA_character_)
-  top <- find_locale_calls(root, locale_excuse("R/a.R", "", "sort", "none at the top level"))
+  top <- find_locale_calls(root, locale_excuse("R/a.R", "", "sort", "none at the top level"), rules = "all")
   expect_match(top$why[nrow(top)], "stale excuse: the top level holds", fixed = TRUE)
 })
 
@@ -179,19 +179,19 @@ test_that("find_locale_calls() takes a package, a directory or files", {
   root <- scan_fixture("f <- function(x) toupper(x)", package = TRUE)
   writeLines("g <- function(x) tolower(x)", file.path(root, "R", "b.r"))
   writeLines("h <- function(x) sort(x)", file.path(root, "R", "notes.txt"))
-  expect_identical(find_locale_calls(root)$file, c("R/a.R", "R/b.r"))
-  expect_identical(find_locale_calls(file.path(root, "R"))$file, c("a.R", "b.r"))
+  expect_identical(find_locale_calls(root, rules = "all")$file, c("R/a.R", "R/b.r"))
+  expect_identical(find_locale_calls(file.path(root, "R"), rules = "all")$file, c("a.R", "b.r"))
   one <- file.path(root, "R", "a.R")
-  expect_identical(find_locale_calls(one)$file, file_label(one))
+  expect_identical(find_locale_calls(one, rules = "all")$file, file_label(one))
   expect_identical(file_label(one), gsub("\\", "/", one, fixed = TRUE))
-  expect_identical(find_locale_calls(c(one, file.path(root, "R", "b.r")))$call, c("toupper", "tolower"))
+  expect_identical(find_locale_calls(c(one, file.path(root, "R", "b.r")), rules = "all")$call, c("toupper", "tolower"))
 })
 
 test_that("a clean file, an empty file and a file of comments give no rows", {
   root <- scan_fixture("f <- function(x) lf_toupper(x)")
   writeLines(character(), file.path(root, "empty.R"))
   writeLines("# toupper(x)", file.path(root, "comment.R"))
-  found <- find_locale_calls(root)
+  found <- find_locale_calls(root, rules = "all")
   expect_identical(found, data.frame(
     file = character(), line = integer(), fn = character(), call = character(), code = character(), why = character()
   ))
@@ -199,21 +199,24 @@ test_that("a clean file, an empty file and a file of comments give no rows", {
 
 test_that("find_locale_calls() refuses bad paths, unparseable files and malformed excuses", {
   root <- scan_fixture("f <- function(x) {")
-  expect_error(find_locale_calls(root), class = "localefree_error_parse")
+  expect_error(find_locale_calls(root, rules = "all"), class = "localefree_error_parse")
   empty <- withr::local_tempdir()
-  expect_error(find_locale_calls(empty), class = "localefree_error_no_files")
-  expect_error(find_locale_calls(file.path(empty, "nothing.R")), class = "localefree_error_path")
-  expect_error(find_locale_calls(c(empty, empty)), class = "localefree_error_path")
-  expect_error(find_locale_calls(NA_character_), class = "localefree_error_path")
-  expect_error(find_locale_calls(character()), class = "localefree_error_path")
-  expect_error(find_locale_calls(1), class = "localefree_error_path")
+  expect_error(find_locale_calls(empty, rules = "all"), class = "localefree_error_no_files")
+  expect_error(find_locale_calls(file.path(empty, "nothing.R"), rules = "all"), class = "localefree_error_path")
+  expect_error(find_locale_calls(c(empty, empty), rules = "all"), class = "localefree_error_path")
+  expect_error(find_locale_calls(NA_character_, rules = "all"), class = "localefree_error_path")
+  expect_error(find_locale_calls(character(), rules = "all"), class = "localefree_error_path")
+  expect_error(find_locale_calls(1, rules = "all"), class = "localefree_error_path")
   good <- scan_fixture("f <- function(x) toupper(x)")
-  expect_error(find_locale_calls(good, excuses = data.frame(file = "a.R")), class = "localefree_error_excuses")
-  expect_error(find_locale_calls(good, excuses = list()), class = "localefree_error_excuses")
+  expect_error(
+    find_locale_calls(good, excuses = data.frame(file = "a.R"), rules = "all"),
+    class = "localefree_error_excuses"
+  )
+  expect_error(find_locale_calls(good, excuses = list(), rules = "all"), class = "localefree_error_excuses")
   bad_reason <- data.frame(file = "a.R", fn = "f", call = "toupper", reason = " ")
-  expect_error(find_locale_calls(good, excuses = bad_reason), class = "localefree_error_excuses")
+  expect_error(find_locale_calls(good, excuses = bad_reason, rules = "all"), class = "localefree_error_excuses")
   bad_fn <- data.frame(file = "a.R", fn = NA_character_, call = "toupper", reason = "r")
-  expect_error(find_locale_calls(good, excuses = bad_fn), class = "localefree_error_excuses")
+  expect_error(find_locale_calls(good, excuses = bad_fn, rules = "all"), class = "localefree_error_excuses")
   expect_identical(nrow(locale_excuse("a.R", "f", "toupper", character())), 0L)
   expect_error(locale_excuse("a.R", "f", c("sort", "order"), c("a", "b", "c")), class = "localefree_error_excuses")
   expect_error(locale_excuse("a.R", "f", "sort", "r", n = 0), class = "localefree_error_excuses")
@@ -237,16 +240,19 @@ test_that("locale_excuse() recycles its arguments into rows", {
 
 test_that("expect_locale_free() passes on clean code and fails listing what it found", {
   clean <- scan_fixture("f <- function(x) lf_sort(x)")
-  expect_success(expect_locale_free(clean))
+  expect_success(expect_locale_free(clean, rules = "all"))
   dirty <- scan_fixture(c("f <- function(x) toupper(x)", "g <- function(x) sort(x)"))
-  expect_failure(expect_locale_free(dirty), "2 locale-dependent calls or stale excuses found", fixed = TRUE)
-  expect_failure(expect_locale_free(dirty), "a.R:1: f(): f <- function(x) toupper(x)", fixed = TRUE)
   expect_failure(
-    expect_locale_free(clean, locale_excuse("a.R", "f", "sort", "gone")),
+    expect_locale_free(dirty, rules = "all"), "2 locale-dependent calls or stale excuses found",
+    fixed = TRUE
+  )
+  expect_failure(expect_locale_free(dirty, rules = "all"), "a.R:1: f(): f <- function(x) toupper(x)", fixed = TRUE)
+  expect_failure(
+    expect_locale_free(clean, locale_excuse("a.R", "f", "sort", "gone"), rules = "all"),
     "a.R: stale excuse: f() holds no reported call of sort()",
     fixed = TRUE
   )
-  found <- expect_locale_free(clean)
+  found <- expect_locale_free(clean, rules = "all")
   expect_identical(nrow(found), 0L)
 })
 
@@ -266,7 +272,7 @@ test_that("the scan rules cover the case and ordering functions the documentatio
 
 test_that("localefree's own R files make no locale-dependent call but at the excused sites", {
   root <- localefree_source_root()
-  expect_locale_free(root, localefree_excuses())
+  expect_locale_free(root, localefree_excuses(), rules = "all")
 })
 
 test_that("an excuse states how many calls it covers, and a different count reports them all", {
@@ -275,44 +281,54 @@ test_that("an excuse states how many calls it covers, and a different count repo
     "g <- function(x) sort(x)"
   ))
   exact <- locale_excuse("a.R", c("f", "g"), "sort", "numbers", n = c(2L, 1L))
-  expect_identical(nrow(find_locale_calls(root, exact)), 0L)
+  expect_identical(nrow(find_locale_calls(root, exact, rules = "all")), 0L)
   # One more call than the excuse states: both of f()'s calls are reported again.
-  more <- find_locale_calls(root, locale_excuse("a.R", c("f", "g"), "sort", "numbers"))
+  more <- find_locale_calls(root, locale_excuse("a.R", c("f", "g"), "sort", "numbers"), rules = "all")
   expect_identical(more$line, c(1L, 1L))
   expect_match(
     more$why[1L], "the excuse for f() is for 1 call, but it holds 2 (the excuse says: numbers)",
     fixed = TRUE
   )
   # One fewer.
-  fewer <- find_locale_calls(root, locale_excuse("a.R", c("f", "g"), "sort", "numbers", n = c(2L, 3L)))
+  fewer <- find_locale_calls(root, locale_excuse("a.R", c("f", "g"), "sort", "numbers", n = c(2L, 3L)), rules = "all")
   expect_identical(fewer$line, 2L)
   expect_match(fewer$why, "is for 3 calls, but it holds 1", fixed = TRUE)
   # A data frame without `n` counts one call for each row.
   plain <- data.frame(file = "a.R", fn = "g", call = "sort", reason = "numbers")
-  expect_identical(find_locale_calls(root, plain)$line, c(1L, 1L))
+  expect_identical(find_locale_calls(root, plain, rules = "all")$line, c(1L, 1L))
   # The same file written as "./a.R".
-  expect_identical(find_locale_calls(root, locale_excuse("./a.R", "g", "sort", "numbers"))$line, c(1L, 1L))
+  dotted <- locale_excuse("./a.R", "g", "sort", "numbers")
+  expect_identical(find_locale_calls(root, dotted, rules = "all")$line, c(1L, 1L))
 })
 
-test_that("rules select groups, and only their excuses count", {
+test_that("the default looks for the case group only, and rules select groups", {
   root <- scan_fixture(c(
     "a <- function(x) toupper(x)",
     "b <- function(x) sort(x)",
     "c <- function(x) factor(x)",
     "d <- function(x) stringi::stri_sort(x)",
-    "e <- function(x) vctrs::vec_sort(x)"
+    "e <- function(x) vctrs::vec_sort(x)",
+    "f <- function(x) stringi::stri_trans_toupper(x)"
   ))
-  expect_identical(find_locale_calls(root)$fn, c("a", "b", "c", "d", "e"))
-  expect_identical(find_locale_calls(root, rules = "case")$fn, "a")
+  expect_identical(find_locale_calls(root)$fn, c("a", "f"))
+  expect_identical(find_locale_calls(root, rules = "case")$fn, c("a", "f"))
+  expect_identical(find_locale_calls(root, rules = "sort")$fn, "b")
+  expect_identical(find_locale_calls(root, rules = "factor")$fn, "c")
+  expect_identical(find_locale_calls(root, rules = "stringi")$fn, "d")
+  expect_identical(find_locale_calls(root, rules = "vctrs")$fn, "e")
   expect_identical(find_locale_calls(root, rules = c("vctrs", "sort"))$fn, c("b", "e"))
-  expect_identical(find_locale_calls(root, rules = "factor")$call, "factor")
-  expect_identical(find_locale_calls(root, rules = "stringi")$call, "stri_sort")
+  everything <- c("a", "b", "c", "d", "e", "f")
+  expect_identical(find_locale_calls(root, rules = "all")$fn, everything)
+  expect_identical(find_locale_calls(root, rules = scan_groups)$fn, everything)
   # An excuse for a group not looked for is not stale.
   expect_identical(nrow(find_locale_calls(root, locale_excuse("a.R", "b", "sort", "numbers"), rules = "vctrs")), 1L)
-  for (bad in list("cases", c("case", "case"), character(), NA_character_, 1)) {
+  # A scan of no group would look clean, so it is refused.
+  for (bad in list("cases", c("case", "case"), character(), NA_character_, 1, c("all", "case"), NULL)) {
     expect_error(find_locale_calls(root, rules = bad), class = "localefree_error_rules")
   }
-  expect_success(expect_locale_free(root, rules = "case", excuses = locale_excuse("a.R", "a", "toupper", "ASCII")))
+  case_excuses <- locale_excuse("a.R", c("a", "f"), c("toupper", "stri_trans_toupper"), "ASCII")
+  expect_success(expect_locale_free(root, excuses = case_excuses))
+  expect_failure(expect_locale_free(root, rules = "all"))
 })
 
 test_that("arguments that make a call locale-free are read: radix, a named locale, an ASCII literal", {
@@ -333,7 +349,7 @@ test_that("arguments that make a call locale-free are read: radix, a named local
     "n <- sort_by(x, y)",
     "o <- sort_by(x, y, method = 'radix')"
   ))
-  found <- find_locale_calls(root)
+  found <- find_locale_calls(root, rules = "all")
   expect_identical(found$fn, c("d", "f", "g", "i", "j", "m", "n"))
 })
 
@@ -348,7 +364,7 @@ test_that("a string names a rule's function where a function is expected", {
     "g <- sapply(x, 'tolower')",
     "h <- c('tolower')"
   ))
-  found <- find_locale_calls(root)
+  found <- find_locale_calls(root, rules = "all")
   expect_identical(found$fn, c("a", "c", "d", "e", "g", "h"))
   expect_match(found$why[1L], "named in a string", fixed = TRUE)
 })
@@ -365,7 +381,7 @@ test_that("S4 definitions and functions defined as named arguments are told apar
     "local({ sort(z) })",
     "plain <- function(x) sort(x)"
   ))
-  found <- find_locale_calls(root)
+  found <- find_locale_calls(root, rules = "all")
   expect_identical(
     found$fn,
     c("setMethod('show', 'thing')", "Thing$first", "Thing$second", "helpers$up", "", "plain")
@@ -376,11 +392,11 @@ test_that("files that are not R sources, or not UTF-8, are refused with the reas
   root <- withr::local_tempdir()
   rmd <- file.path(root, "doc.Rmd")
   writeLines(c("```{r}", "sort(x)", "```"), rmd)
-  err <- expect_error(find_locale_calls(rmd), class = "localefree_error_file_type")
+  err <- expect_error(find_locale_calls(rmd, rules = "all"), class = "localefree_error_file_type")
   expect_match(conditionMessage(err), "Only R source files", fixed = TRUE)
   latin1 <- file.path(root, "latin1.R")
   writeBin(c(charToRaw("x <- 'caf"), as.raw(0xe9), charToRaw("'\n")), latin1)
-  err <- expect_error(find_locale_calls(latin1), class = "localefree_error_encoding")
+  err <- expect_error(find_locale_calls(latin1, rules = "all"), class = "localefree_error_encoding")
   expect_match(conditionMessage(err), "Sources are read as UTF-8", fixed = TRUE)
   expect_match(conditionMessage(err), "Line 1 is not valid UTF-8.", fixed = TRUE)
 })
@@ -390,6 +406,6 @@ test_that("files given by name are reported in byte order, and ./ paths as plain
   writeLines("f <- function(x) sort(x)", file.path(root, "b.R"))
   writeLines("g <- function(x) sort(x)", file.path(root, "a.R"))
   withr::local_dir(root)
-  expect_identical(find_locale_calls(c("./b.R", "a.R"))$file, c("a.R", "b.R"))
+  expect_identical(find_locale_calls(c("./b.R", "a.R"), rules = "all")$file, c("a.R", "b.R"))
   expect_identical(file_label(c("./x/./y.R", "x//y.R", "x\\y.R")), c("x/y.R", "x/y.R", "x/y.R"))
 })

@@ -95,6 +95,15 @@ locale, with named excuses for the calls that do not. In a package's tests it is
 expect_locale_free(testthat::test_path("..", ".."))
 ```
 
+By default it looks for the case functions only (`toupper()`, `tolower()`,
+`casefold()` and stringi's case mappers without a fixed locale). Sorting,
+`factor()`, stringi's collators and vctrs' orderings are groups to turn on by
+name, or all at once:
+
+```r
+find_locale_calls("R", rules = "all")
+```
+
 ## Installation
 
 ```r

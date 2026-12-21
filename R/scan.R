@@ -11,14 +11,23 @@
 #' (`mypkg::sort()`) is not reported.
 #'
 #' @section Rule groups:
-#' `rules` selects the groups to look for, so that a package can adopt the
-#' scanner one group at a time:
+#' `rules` selects the groups to look for.  By default only `"case"` is looked
+#' for: calls that order text, make factors of it or collate it are **not**
+#' reported unless their groups are named.  `rules = "all"` looks for every
+#' group, including any group a later version adds; a package can also adopt
+#' the groups one at a time by naming them.
 #'
-#' * `"case"`: [toupper()], [tolower()] and [casefold()], whose case follows
-#'   the session's locale (`LC_CTYPE`).  A call whose text is a literal of
-#'   ASCII letters other than `i` and `I` (`toupper("abc")`) is not reported:
-#'   those are the only ASCII letters a locale maps otherwise (Turkish and
-#'   Azeri map `i` to the dotted capital I and `I` to the dotless i).
+#' * `"case"` (the default): [toupper()], [tolower()] and [casefold()], whose
+#'   case follows the session's locale (`LC_CTYPE`), and stringi's case
+#'   mappers (`stri_trans_toupper()`, `stri_trans_tolower()`,
+#'   `stri_trans_totitle()`) unless the locale is a string that names one
+#'   (`locale =`, or the second argument of `stri_trans_toupper()` and
+#'   `stri_trans_tolower()`): stringi reads a missing locale, `""`, `"root"`
+#'   and `"und"` as its default locale, which is set from the session's.  A
+#'   call of base R's case functions whose text is a literal of ASCII letters
+#'   other than `i` and `I` (`toupper("abc")`) is not reported: those are the
+#'   only ASCII letters a locale maps otherwise (Turkish and Azeri map `i` to
+#'   the dotted capital I and `I` to the dotless i).
 #' * `"sort"`: [sort()], [order()], [sort.int()], [sort.list()] and
 #'   `sort_by()` (R 4.4 and later), unless the radix method is written in the
 #'   call (`method = "radix"`, a prefix of it as `match.arg()` reads it, or
@@ -27,16 +36,11 @@
 #' * `"factor"`: [factor()] and [ordered()] unless `levels` is given (by name,
 #'   or as the second argument), and [as.factor()] and [as.ordered()] always:
 #'   the levels of text are sorted by the session's collation.
-#' * `"stringi"`: stringi's case mappers (`stri_trans_toupper()`,
-#'   `stri_trans_tolower()`, `stri_trans_totitle()`) and collators
-#'   (`stri_sort()`, `stri_order()`, `stri_rank()`, `stri_cmp()`,
-#'   `stri_compare()`, `stri_cmp_lt()`, `stri_cmp_le()`, `stri_cmp_gt()`,
-#'   `stri_cmp_ge()`), unless the locale is a string that names one (`locale
-#'   =`, or the second argument of `stri_trans_toupper()` and
-#'   `stri_trans_tolower()`): stringi reads a missing locale, `""`, `"root"`
-#'   and `"und"` as its default locale, which is set from the session's.  A
-#'   named locale makes the result the same on every machine with the same ICU
-#'   version.
+#' * `"stringi"`: stringi's collators (`stri_sort()`, `stri_order()`,
+#'   `stri_rank()`, `stri_cmp()`, `stri_compare()`, `stri_cmp_lt()`,
+#'   `stri_cmp_le()`, `stri_cmp_gt()`, `stri_cmp_ge()`) unless `locale =` is a
+#'   string that names a locale, for the same reason.  A named locale makes
+#'   the result the same on every machine with the same ICU version.
 #' * `"vctrs"`: `vctrs::vec_sort()` and `vctrs::vec_order()`, which order text
 #'   with base R's `order()`, by the session's collation.
 #'
@@ -88,7 +92,9 @@
 #' @param excuses `NULL`, or a data frame as [locale_excuse()] makes one (the
 #'   columns `file`, `fn`, `call` and `reason`, and `n`, 1 where it is
 #'   missing).
-#' @param rules The rule groups to look for (see the section Rule groups).
+#' @param rules The rule groups to look for: `"case"` (the default), any of
+#'   `"case"`, `"sort"`, `"factor"`, `"stringi"` and `"vctrs"`, or `"all"`
+#'   (see the section Rule groups).
 #' @returns `find_locale_calls()`: a data frame with one row for each reported
 #'   call and each stale excuse, in the order of the files and lines: `file`,
 #'   `line`, `fn`, `call`, `code` (the line of the source) and `why`.  A stale
@@ -117,14 +123,15 @@
 #' find_locale_calls(file)
 #'
 #' # Excuse a call that orders numbers.
-#' find_locale_calls(file, excuses = locale_excuse(file, "ranks", "sort", "x is numeric"))
+#' find_locale_calls(file, excuses = locale_excuse(file, "ranks", "sort", "x is numeric"), rules = "all")
 #'
-#' # Only the case functions.
-#' find_locale_calls(file, rules = "case")
+#' # Every group, so the sort() calls too.
+#' find_locale_calls(file, rules = "all")
 #'
 #' # In a package's tests:
 #' # expect_locale_free(testthat::test_path("..", ".."))
-find_locale_calls <- function(path = ".", excuses = NULL, rules = c("case", "sort", "factor", "stringi", "vctrs")) {
+#' # expect_locale_free(testthat::test_path("..", ".."), excuses, rules = "all")
+find_locale_calls <- function(path = ".", excuses = NULL, rules = "case") {
   rules <- check_rules(rules)
   excuses <- check_excuses(excuses)
   files <- scan_targets(path)
@@ -144,7 +151,7 @@ find_locale_calls <- function(path = ".", excuses = NULL, rules = c("case", "sor
 
 #' @rdname find_locale_calls
 #' @export
-expect_locale_free <- function(path = ".", excuses = NULL, rules = c("case", "sort", "factor", "stringi", "vctrs")) {
+expect_locale_free <- function(path = ".", excuses = NULL, rules = "case") {
   rlang::check_installed("testthat", reason = "to use `expect_locale_free()`.")
   found <- find_locale_calls(path, excuses, rules)
   lines <- ifelse(
@@ -250,9 +257,9 @@ scan_rules <- function() {
     scan_rule("ordered", "base", "factor", "levels", levels),
     scan_rule("as.factor", "base", "factor", "always", "sorts the levels of text by the session's collation"),
     scan_rule("as.ordered", "base", "factor", "always", "sorts the levels of text by the session's collation"),
-    scan_rule("stri_trans_toupper", "stringi", "stringi", "locale", stringi_case, locale_at = 2L),
-    scan_rule("stri_trans_tolower", "stringi", "stringi", "locale", stringi_case, locale_at = 2L),
-    scan_rule("stri_trans_totitle", "stringi", "stringi", "locale", stringi_case),
+    scan_rule("stri_trans_toupper", "stringi", "case", "locale", stringi_case, locale_at = 2L),
+    scan_rule("stri_trans_tolower", "stringi", "case", "locale", stringi_case, locale_at = 2L),
+    scan_rule("stri_trans_totitle", "stringi", "case", "locale", stringi_case),
     scan_rule("stri_sort", "stringi", "stringi", "locale", stringi_collate),
     scan_rule("stri_order", "stringi", "stringi", "locale", stringi_collate),
     scan_rule("stri_rank", "stringi", "stringi", "locale", stringi_collate),
@@ -271,13 +278,17 @@ scan_rule <- function(name, package, group, unless, why, locale_at = NA_integer_
   data.frame(name = name, package = package, group = group, unless = unless, why = why, locale_at = locale_at)
 }
 
+# The groups `rules` names: "all" is every group, including any added later.
 check_rules <- function(rules, call = rlang::caller_env()) {
+  if (identical(rules, "all")) {
+    return(scan_groups)
+  }
   valid <- is.character(rules) && length(rules) > 0L && !anyNA(rules) && anyDuplicated(rules) == 0L &&
     all(rules %in% scan_groups)
   if (!valid) {
     lf_abort(
       sprintf(
-        "`rules` must name one or more of the groups %s, without repeats.",
+        "`rules` must be \"all\", or name one or more of the groups %s, without repeats.",
         paste0('"', scan_groups, '"', collapse = ", ")
       ),
       class = "rules",
