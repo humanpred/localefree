@@ -2,31 +2,24 @@
 # collation counts only when it reads back as the one asked for: setting one
 # that is not installed warns and leaves the current one in place.
 available_collations <- function() {
-  current <- Sys.getlocale("LC_COLLATE")
   candidates <- c("C", "en_US.UTF-8", "de_DE.UTF-8", "tr_TR.UTF-8", "C.UTF-8")
-  usable <- vapply(candidates, collation_settable, logical(1), current = current)
-  unique(c(current, candidates[usable]))
+  usable <- vapply(candidates, collation_settable, logical(1))
+  unique(c(Sys.getlocale("LC_COLLATE"), candidates[usable]))
 }
 
-collation_settable <- function(locale, current) {
-  set <- suppressWarnings(Sys.setlocale("LC_COLLATE", locale))
-  Sys.setlocale("LC_COLLATE", current)
-  identical(set, locale)
+collation_settable <- function(locale) {
+  identical(suppressWarnings(withr::with_collate(locale, Sys.getlocale("LC_COLLATE"))), locale)
 }
 
 # The Turkish UTF-8 locales this machine can set for LC_CTYPE, by the same
 # read-back rule.
 turkish_ctype_locales <- function() {
-  current <- Sys.getlocale("LC_CTYPE")
   candidates <- c("tr_TR.UTF-8", "tr_TR.utf8")
-  usable <- vapply(candidates, ctype_settable, logical(1), current = current)
-  candidates[usable]
+  candidates[vapply(candidates, ctype_settable, logical(1))]
 }
 
-ctype_settable <- function(locale, current) {
-  set <- suppressWarnings(Sys.setlocale("LC_CTYPE", locale))
-  Sys.setlocale("LC_CTYPE", current)
-  identical(set, locale)
+ctype_settable <- function(locale) {
+  identical(suppressWarnings(withr::with_locale(c(LC_CTYPE = locale), Sys.getlocale("LC_CTYPE"))), locale)
 }
 
 # Set stringi's default locale for the rest of the calling test, restoring it
@@ -76,13 +69,10 @@ outcome <- function(expr) {
 # installs the locale).
 local_turkish_ctype <- function(env = parent.frame()) {
   for (locale in turkish_ctype_locales()) {
-    old <- Sys.getlocale("LC_CTYPE")
-    Sys.setlocale("LC_CTYPE", locale)
-    if (identical(toupper("i"), "\u0130")) {
-      withr::defer(Sys.setlocale("LC_CTYPE", old), envir = env)
+    if (withr::with_locale(c(LC_CTYPE = locale), identical(toupper("i"), "\u0130"))) {
+      withr::local_locale(c(LC_CTYPE = locale), .local_envir = env)
       return(invisible(locale))
     }
-    Sys.setlocale("LC_CTYPE", old)
   }
   if (identical(Sys.getenv("LOCALEFREE_REQUIRE_TURKISH"), "true")) {
     testthat::fail(
