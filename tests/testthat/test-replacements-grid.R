@@ -37,9 +37,13 @@ grid_cases <- function() {
     for (fun in one_arg) {
       cases[[length(cases) + 1L]] <- list(fun = fun, args = x, label = sprintf("%s(%s)", fun, nm))
     }
-    cases[[length(cases) + 1L]] <- list(fun = "casefold", args = c(x, upper = TRUE), label = paste0("casefold upper ", nm))
+    cases[[length(cases) + 1L]] <- list(
+      fun = "casefold", args = c(x, upper = TRUE), label = paste0("casefold upper ", nm)
+    )
     for (fun in c("median", "min", "max", "range", "pmin", "pmax")) {
-      cases[[length(cases) + 1L]] <- list(fun = fun, args = c(x, na.rm = TRUE), label = sprintf("%s(%s, na.rm)", fun, nm))
+      cases[[length(cases) + 1L]] <- list(
+        fun = fun, args = c(x, na.rm = TRUE), label = sprintf("%s(%s, na.rm)", fun, nm)
+      )
     }
     cases[[length(cases) + 1L]] <- list(fun = "range", args = c(x, finite = TRUE), label = paste0("range finite ", nm))
     for (decreasing in c(TRUE, FALSE)) {
@@ -62,7 +66,9 @@ grid_cases <- function() {
       cases[[length(cases) + 1L]] <- list(fun = "sort", args = c(x, method = method), label = paste("sort", nm, method))
     }
     for (method in c("auto", "shell", "radix")) {
-      cases[[length(cases) + 1L]] <- list(fun = "order", args = c(x, method = method), label = paste("order", nm, method))
+      cases[[length(cases) + 1L]] <- list(
+        fun = "order", args = c(x, method = method), label = paste("order", nm, method)
+      )
     }
     for (extra in list(list(index.return = TRUE), list(index.return = TRUE, method = "radix"), list(partial = 2L),
                        list(decreasing = c(TRUE, FALSE)), list(decreasing = NA), list(na.last = "keep"),
@@ -114,7 +120,9 @@ grid_cases <- function() {
         for (method in c("auto", "shell", "radix")) {
           cases[[length(cases) + 1L]] <- list(
             fun = "order", args = list(keys[[a]], keys[[b]], decreasing = decreasing, method = method),
-            label = sprintf("order(%s, %s, decreasing = %s, method = %s)", a, b, paste(decreasing, collapse = "/"), method)
+            label = sprintf(
+              "order(%s, %s, decreasing = %s, method = %s)", a, b, paste(decreasing, collapse = "/"), method
+            )
           )
         }
       }
@@ -148,10 +156,12 @@ grid_cases <- function() {
     list("rank", list(c("b", "a"), ties.method = "zz")), list("rank", list(c("b", "a"), na.last = "zz")),
     list("median", list(c("a", "b", "c", "d"))), list("median", list(c(TRUE, FALSE, TRUE))),
     list("min", list("5", c(10, 9))), list("max", list("5", c(10, 9))), list("max", list(character(), c(10, 9))),
-    list("max", list(c(1, NaN), "a")), list("min", list(c(NA, NaN), "a")), list("max", list(c(TRUE, NA), "S", na.rm = TRUE))
+    list("max", list(c(1, NaN), "a")), list("min", list(c(NA, NaN), "a")),
+    list("max", list(c(TRUE, NA), "S", na.rm = TRUE))
   )
   for (o in odd) {
-    cases[[length(cases) + 1L]] <- list(fun = o[[1L]], args = o[[2L]], label = paste(o[[1L]], paste(deparse(o[[2L]]), collapse = "")))
+    label <- paste(o[[1L]], paste(deparse(o[[2L]]), collapse = ""))
+    cases[[length(cases) + 1L]] <- list(fun = o[[1L]], args = o[[2L]], label = label)
   }
   cases
 }
@@ -193,19 +203,21 @@ grid_show <- function(i, cases, got, base) {
 #   internal function, which follows the collation: a data frame's Ops method
 #   and a date's Summary method.
 grid_intended <- function(case, got, base) {
-  own_method <- (case$fun %in% c("<", "<=", ">", ">=") && any(vapply(case$args, is.data.frame, logical(1L)))) ||
-    (case$fun %in% c("min", "max", "range") && length(case$args) > 0L && inherits(case$args[[1L]], c("Date", "POSIXct")) &&
-      any(vapply(case$args, is.character, logical(1L))))
+  has_text <- any(vapply(case$args, is.character, logical(1L)))
+  data_frame <- any(vapply(case$args, is.data.frame, logical(1L)))
+  dated_first <- length(case$args) > 0L && inherits(case$args[[1L]], c("Date", "POSIXct"))
+  own_method <- (case$fun %in% c("<", "<=", ">", ">=") && data_frame) ||
+    (case$fun %in% c("min", "max", "range") && dated_first && has_text)
   if (own_method) {
     return(TRUE)
   }
-  if (case$fun %in% c("toupper", "casefold") && grepl("sharp", case$label, fixed = TRUE) &&
-    (case$fun == "toupper" || isTRUE(case$args$upper))) {
+  upper <- case$fun == "toupper" || (case$fun == "casefold" && isTRUE(case$args$upper))
+  if (upper && grepl("sharp", case$label, fixed = TRUE)) {
     return(identical(got$value, c("STRASSE", "STRASSE")) && identical(base$value[2L], "STRASSE"))
   }
   partial <- case$args$partial
-  if (case$fun == "sort" && !is.null(partial) && is.null(got$error) && is.null(base$error) &&
-    is.character(got$value) && identical(got$warnings, base$warnings)) {
+  both_text <- is.null(got$error) && is.null(base$error) && is.character(got$value)
+  if (case$fun == "sort" && !is.null(partial) && both_text && identical(got$warnings, base$warnings)) {
     at <- partial[partial >= 1 & partial <= length(base$value)]
     return(length(got$value) == length(base$value) && identical(got$value[at], base$value[at]))
   }

@@ -3,24 +3,17 @@ template:
   bootstrap: 5
 
 reference:
-  - title: Explicit functions
+  - title: Locale-free functions
     desc: >
-      Sort, order, rank, compare and change the case of character vectors,
-      the same on every machine.
+      Sort, order, rank, compare and change the case of text, the same on
+      every machine: strict by default, base R's behavior with
+      `strict = FALSE`, and those forms as a list for binding into an
+      evaluation environment.
     contents:
-      - text_sort
-      - text_lt
-      - text_min
-      - text_upper
-  - title: Replacements for base R
-    desc: >
-      What base R's functions return for every input, with only the
-      dependence on the locale removed, and the list of them for binding into
-      an evaluation environment.
-    contents:
-      - lf_toupper
       - lf_sort
       - lf_lt
+      - lf_min
+      - lf_toupper
       - lf_replacements
   - title: The localefree class
     desc: >

@@ -1,5 +1,7 @@
 # localefree 0.0.0.9000
 
-* First version: locale-free ordering, comparison and case mapping of text as
-  explicit functions, base-compatible replacements, the `localefree` character
-  class, and a scanner for locale-dependent calls in R source files.
+* First version: one family of locale-free functions for ordering, comparing
+  and changing the case of text (`lf_sort()`, `lf_lt()`, `lf_max()`,
+  `lf_toupper()` and the rest), strict by default and returning what base R
+  returns with `strict = FALSE`; `lf_replacements()`; the `localefree`
+  character class; and a scanner for locale-dependent calls in R source files.
