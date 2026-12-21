@@ -61,6 +61,8 @@
 #' @param x A character vector, a [localefree()] vector or a factor (anything
 #'   [as.character()] takes with `strict = FALSE`).
 #' @param upper Whether to change to upper case.
+#' @param ... Nothing: an argument here is an error, so that `strict` is given
+#'   only by its full name.
 #' @inheritParams lf_sort
 #' @returns `x` with its text in upper case, lower case or case folded.
 #' @family locale-free functions
@@ -71,19 +73,22 @@
 #' lf_fold(c("STRASSE", "Stra\u00dfe"))
 #' lf_toupper(factor(c("iv", "IV", "po")))
 #' lf_casefold(1:3, upper = TRUE, strict = FALSE)
-lf_toupper <- function(x, strict = TRUE) {
+lf_toupper <- function(x, ..., strict = TRUE) {
+  check_no_dots(list(...), "lf_toupper")
   case_apply(x, case_upper, strict)
 }
 
 #' @rdname lf_toupper
 #' @export
-lf_tolower <- function(x, strict = TRUE) {
+lf_tolower <- function(x, ..., strict = TRUE) {
+  check_no_dots(list(...), "lf_tolower")
   case_apply(x, case_lower, strict)
 }
 
 #' @rdname lf_toupper
 #' @export
-lf_casefold <- function(x, upper = FALSE, strict = TRUE) {
+lf_casefold <- function(x, upper = FALSE, ..., strict = TRUE) {
+  check_no_dots(list(...), "lf_casefold")
   check_flag(strict, "strict")
   if (strict) {
     check_flag(upper, "upper")
@@ -93,7 +98,8 @@ lf_casefold <- function(x, upper = FALSE, strict = TRUE) {
 
 #' @rdname lf_toupper
 #' @export
-lf_fold <- function(x, strict = TRUE) {
+lf_fold <- function(x, ..., strict = TRUE) {
+  check_no_dots(list(...), "lf_fold")
   case_apply(x, case_fold, strict)
 }
 

@@ -37,14 +37,17 @@ test_that("check_choice() takes one of the choices, the first by default", {
 
 test_that("unexpected_dots() names the arguments that are not allowed", {
   expect_identical(unexpected_dots(list(na.last = TRUE), "na.last"), character())
-  expect_identical(unexpected_dots(list(1, partial = 2, 3), "na.last"), c("..", "partial"))
+  expect_identical(
+    unexpected_dots(list(1, partial = 2, 3), "na.last"),
+    c("unnamed argument 1 of `...`", "`partial`", "unnamed argument 3 of `...`")
+  )
   expect_identical(unexpected_dots(list(), character()), character())
 })
 
 test_that("an argument of the other mode is refused, naming the mode it belongs to", {
-  err <- expect_error(abort_mode_arguments("method", strict = TRUE), class = "localefree_error_argument")
+  err <- expect_error(abort_mode_arguments("`method`", strict = TRUE), class = "localefree_error_argument")
   expect_match(conditionMessage(err), "`method` is taken only with `strict = FALSE`.", fixed = TRUE)
-  err <- expect_error(abort_mode_arguments(c("a", "b"), strict = FALSE), class = "localefree_error_argument")
+  err <- expect_error(abort_mode_arguments(c("`a`", "`b`"), strict = FALSE), class = "localefree_error_argument")
   expect_match(conditionMessage(err), "`a`, `b` are taken only with `strict = TRUE`.", fixed = TRUE)
 })
 
@@ -81,7 +84,8 @@ test_that("each mode refuses the arguments of the other", {
   expect_error(lf_sort("a", partial = 1), class = "localefree_error_argument")
   expect_error(lf_sort("a", method = "radix"), class = "localefree_error_argument")
   expect_error(lf_sort("a", index.return = TRUE), class = "localefree_error_argument")
-  expect_error(lf_sort("a", FALSE, NA), class = "localefree_error_argument")
+  err <- expect_error(lf_sort("a", FALSE, NA), class = "localefree_error_argument")
+  expect_match(conditionMessage(err), "unnamed argument 1 of `...` is taken only with `strict = FALSE`.", fixed = TRUE)
   expect_identical(lf_sort(c("b", NA, "a"), na.last = TRUE), c("a", "b", NA))
   expect_error(lf_order("a", method = "radix"), class = "localefree_error_argument")
   expect_error(lf_range("a", finite = TRUE), class = "localefree_error_argument")
@@ -90,4 +94,41 @@ test_that("each mode refuses the arguments of the other", {
   expect_error(lf_casefold("a", upper = NA), class = "localefree_error_argument")
   expect_error(lf_lt("a"), class = "localefree_error_argument")
   expect_error(lf_ge("a"), class = "localefree_error_argument")
+})
+
+test_that("check_no_dots() refuses any argument, naming it or its position", {
+  expect_null(check_no_dots(list(), "f"))
+  err <- expect_error(check_no_dots(list(FALSE, b = 1), "f"), class = "localefree_error_argument")
+  expect_match(
+    conditionMessage(err), "`f()` takes no further arguments: unnamed argument 1 of `...`, `b`.",
+    fixed = TRUE
+  )
+})
+
+test_that("`strict` can be reached neither by position nor by a partial name", {
+  for (name in names(lf_functions())) {
+    formals <- names(formals(get(name, envir = asNamespace("localefree"))))
+    # Arguments after `...` match only by their full name.
+    expect_identical(formals[length(formals)], "strict", info = name)
+    expect_true("..." %in% formals[-length(formals)], info = name)
+  }
+  # A stray positional argument or a partial name is an error, or text, in strict mode.
+  positional <- list(
+    lf_lt = list("a", "b", FALSE), lf_le = list("a", "b", FALSE), lf_gt = list("a", "b", FALSE),
+    lf_ge = list("a", "b", FALSE), lf_xtfrm = list("a", FALSE), lf_toupper = list("a", FALSE),
+    lf_tolower = list("a", FALSE), lf_fold = list("a", FALSE), lf_casefold = list("a", TRUE, FALSE),
+    lf_rank = list("a", TRUE, "average", FALSE), lf_sort = list("a", FALSE, FALSE),
+    lf_median = list("a", FALSE, FALSE), lf_min = list("a", FALSE), lf_max = list("a", FALSE),
+    lf_range = list("a", FALSE), lf_pmin = list("a", FALSE), lf_pmax = list("a", FALSE)
+  )
+  for (name in names(positional)) {
+    fun <- get(name, envir = asNamespace("localefree"))
+    expect_error(do.call(fun, positional[[name]]), class = "localefree_error", info = name)
+    partial <- c(positional[[name]][-length(positional[[name]])], list(stri = FALSE))
+    expect_error(do.call(fun, partial), class = "localefree_error", info = paste(name, "stri"))
+  }
+  # lf_order() takes any number of keys, so FALSE is one more key, ordered as
+  # in strict mode.
+  expect_identical(lf_order(c("b", "a"), c(FALSE, TRUE)), c(2L, 1L))
+  expect_identical(lf_order(c("b", "a"), stri = c(FALSE, TRUE)), c(2L, 1L))
 })

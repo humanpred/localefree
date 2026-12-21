@@ -21,10 +21,11 @@ lf_rank(
   x,
   na.last = TRUE,
   ties.method = c("average", "first", "last", "random", "max", "min"),
+  ...,
   strict = TRUE
 )
 
-lf_xtfrm(x, strict = TRUE)
+lf_xtfrm(x, ..., strict = TRUE)
 }
 \arguments{
 \item{x}{A character vector (any vector with \code{strict = FALSE}).}
@@ -33,10 +34,14 @@ lf_xtfrm(x, strict = TRUE)
 
 \item{...}{For \code{lf_sort()}, \code{na.last} (both modes) and, with
 \code{strict = FALSE}, the other arguments of \code{\link[=sort]{sort()}}.  For \code{lf_order()}, the
-keys, of one length, the first ordering first.}
+keys, of one length, the first ordering first.  For \code{lf_rank()} and
+\code{lf_xtfrm()}, nothing: an argument here is an error, so that \code{strict} is
+given only by its full name.}
 
 \item{strict}{\code{TRUE} (the default) for the strict mode, \code{FALSE} for base R's
-behavior.  Give it by name.}
+behavior.  It comes after \code{...} in every function, so it is given only by
+its full name; a stray positional argument is an error, never a change of
+mode.}
 
 \item{na.last}{Where missing values go: \code{TRUE} last, \code{FALSE} first, \code{NA}
 removed; for \code{lf_rank()} also \code{"keep"}.}

@@ -47,14 +47,18 @@
 #' @param x A character vector (any vector with `strict = FALSE`).
 #' @param ... For `lf_sort()`, `na.last` (both modes) and, with
 #'   `strict = FALSE`, the other arguments of [sort()].  For `lf_order()`, the
-#'   keys, of one length, the first ordering first.
+#'   keys, of one length, the first ordering first.  For `lf_rank()` and
+#'   `lf_xtfrm()`, nothing: an argument here is an error, so that `strict` is
+#'   given only by its full name.
 #' @param decreasing Whether to put the largest first.
 #' @param na.last Where missing values go: `TRUE` last, `FALSE` first, `NA`
 #'   removed; for `lf_rank()` also `"keep"`.
 #' @param method For `lf_order()` with `strict = FALSE` only, as for [order()].
 #' @param ties.method How tied strings are ranked, as for [rank()].
 #' @param strict `TRUE` (the default) for the strict mode, `FALSE` for base R's
-#'   behavior.  Give it by name.
+#'   behavior.  It comes after `...` in every function, so it is given only by
+#'   its full name; a stray positional argument is an error, never a change of
+#'   mode.
 #' @returns As described for each mode.  `strict` that is not `TRUE` or `FALSE`
 #'   is an error of class `localefree_error_argument`, as is an argument that
 #'   only the other mode takes.
@@ -199,7 +203,7 @@ lf_order <- function(..., na.last = TRUE, decreasing = FALSE, method = c("auto",
   check_flag(strict, "strict")
   if (strict) {
     if (!missing(method)) {
-      abort_mode_arguments("method", strict = TRUE)
+      abort_mode_arguments("`method`", strict = TRUE)
     }
     return(order_strict(list(...), na.last, decreasing))
   }
@@ -294,7 +298,8 @@ object_order_key <- function(x) {
 #' @rdname lf_sort
 #' @export
 lf_rank <- function(x, na.last = TRUE, ties.method = c("average", "first", "last", "random", "max", "min"),
-                    strict = TRUE) {
+                    ..., strict = TRUE) {
+  check_no_dots(list(...), "lf_rank")
   check_flag(strict, "strict")
   if (strict) {
     if (!is_text(x)) {
@@ -321,7 +326,8 @@ named_key <- function(x, call = rlang::caller_env()) {
 
 #' @rdname lf_sort
 #' @export
-lf_xtfrm <- function(x, strict = TRUE) {
+lf_xtfrm <- function(x, ..., strict = TRUE) {
+  check_no_dots(list(...), "lf_xtfrm")
   check_flag(strict, "strict")
   if (strict && !is_text(x)) {
     abort_not_text(x, "x")

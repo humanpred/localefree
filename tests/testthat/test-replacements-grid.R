@@ -157,7 +157,9 @@ grid_cases <- function() {
     list("median", list(c("a", "b", "c", "d"))), list("median", list(c(TRUE, FALSE, TRUE))),
     list("min", list("5", c(10, 9))), list("max", list("5", c(10, 9))), list("max", list(character(), c(10, 9))),
     list("max", list(c(1, NaN), "a")), list("min", list(c(NA, NaN), "a")),
-    list("max", list(c(TRUE, NA), "S", na.rm = TRUE))
+    list("max", list(c(TRUE, NA), "S", na.rm = TRUE)),
+    # An argument sort() does not know is base R's unclassed "unused argument".
+    list("sort", list(c("b", "a"), foo = 1)), list("sort", list(c(b = "b", a = "a"), foo = 1))
   )
   for (o in odd) {
     label <- paste(o[[1L]], paste(deparse(o[[2L]]), collapse = ""))
@@ -250,7 +252,7 @@ test_that("every replacement returns what base R returns, over a grid of every i
   # the case mapping shows on every machine; the others only where the
   # session has a collation that differs from the byte order (37 in all on
   # Windows).
-  expect_identical(length(cases), 12247L)
+  expect_identical(length(cases), 12249L)
   labels <- vapply(cases[which(!same)[intended]], getElement, character(1L), name = "label")
   expect_true(all(c("toupper(sharp)", "casefold upper sharp") %in% labels))
   expect_lte(length(labels), 37L)

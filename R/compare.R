@@ -30,6 +30,8 @@
 #' error of class `localefree_error_invalid_text`.
 #'
 #' @param e1,e2 Character vectors (any vectors with `strict = FALSE`).
+#' @param ... Nothing: an argument here is an error, so that `strict` is given
+#'   only by its full name.
 #' @inheritParams lf_sort
 #' @returns A logical vector, with the attributes base R gives it.
 #' @family locale-free functions
@@ -39,25 +41,29 @@
 #' lf_gt(c(a = "\u00e9", b = "e"), "z")
 #' lf_le(c("a", "b", NA), "b")
 #' lf_lt(10, "9", strict = FALSE)
-lf_lt <- function(e1, e2, strict = TRUE) {
+lf_lt <- function(e1, e2, ..., strict = TRUE) {
+  check_no_dots(list(...), "lf_lt")
   relop(`<`, "<", e1, e2, strict)
 }
 
 #' @rdname lf_lt
 #' @export
-lf_le <- function(e1, e2, strict = TRUE) {
+lf_le <- function(e1, e2, ..., strict = TRUE) {
+  check_no_dots(list(...), "lf_le")
   relop(`<=`, "<=", e1, e2, strict)
 }
 
 #' @rdname lf_lt
 #' @export
-lf_gt <- function(e1, e2, strict = TRUE) {
+lf_gt <- function(e1, e2, ..., strict = TRUE) {
+  check_no_dots(list(...), "lf_gt")
   relop(`>`, ">", e1, e2, strict)
 }
 
 #' @rdname lf_lt
 #' @export
-lf_ge <- function(e1, e2, strict = TRUE) {
+lf_ge <- function(e1, e2, ..., strict = TRUE) {
+  check_no_dots(list(...), "lf_ge")
   relop(`>=`, ">=", e1, e2, strict)
 }
 
@@ -200,7 +206,7 @@ lf_range <- function(..., na.rm = FALSE, finite = FALSE, strict = TRUE) {
   args <- list(...)
   if (strict) {
     if (!missing(finite)) {
-      abort_mode_arguments("finite", strict = TRUE)
+      abort_mode_arguments("`finite`", strict = TRUE)
     }
     return(c(
       text_extreme(args, na.rm, last = FALSE, fn = "lf_range"),
@@ -256,7 +262,7 @@ lf_median <- function(x, na.rm = FALSE, ..., even = c("error", "lower", "upper")
     return(text_median(x, na.rm, even))
   }
   if (!missing(even)) {
-    abort_mode_arguments("even", strict = FALSE)
+    abort_mode_arguments("`even`", strict = FALSE)
   }
   if (has_method(x, "median") || !is.character(x)) {
     return(stats::median(x, na.rm = na.rm, ...))

@@ -34,7 +34,9 @@ lf_median(
 \item{na.rm}{Whether to drop missing values.}
 
 \item{strict}{\code{TRUE} (the default) for the strict mode, \code{FALSE} for base R's
-behavior.  Give it by name.}
+behavior.  It comes after \code{...} in every function, so it is given only by
+its full name; a stray positional argument is an error, never a change of
+mode.}
 
 \item{finite}{For \code{lf_range()} with \code{strict = FALSE} only, as for \code{\link[=range]{range()}}.}
 

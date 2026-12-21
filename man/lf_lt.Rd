@@ -7,19 +7,24 @@
 \alias{lf_ge}
 \title{Compare text by its bytes}
 \usage{
-lf_lt(e1, e2, strict = TRUE)
+lf_lt(e1, e2, ..., strict = TRUE)
 
-lf_le(e1, e2, strict = TRUE)
+lf_le(e1, e2, ..., strict = TRUE)
 
-lf_gt(e1, e2, strict = TRUE)
+lf_gt(e1, e2, ..., strict = TRUE)
 
-lf_ge(e1, e2, strict = TRUE)
+lf_ge(e1, e2, ..., strict = TRUE)
 }
 \arguments{
 \item{e1, e2}{Character vectors (any vectors with \code{strict = FALSE}).}
 
+\item{...}{Nothing: an argument here is an error, so that \code{strict} is given
+only by its full name.}
+
 \item{strict}{\code{TRUE} (the default) for the strict mode, \code{FALSE} for base R's
-behavior.  Give it by name.}
+behavior.  It comes after \code{...} in every function, so it is given only by
+its full name; a stray positional argument is an error, never a change of
+mode.}
 }
 \value{
 A logical vector, with the attributes base R gives it.

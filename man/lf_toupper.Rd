@@ -7,20 +7,25 @@
 \alias{lf_fold}
 \title{Change the case of text, the same in every locale}
 \usage{
-lf_toupper(x, strict = TRUE)
+lf_toupper(x, ..., strict = TRUE)
 
-lf_tolower(x, strict = TRUE)
+lf_tolower(x, ..., strict = TRUE)
 
-lf_casefold(x, upper = FALSE, strict = TRUE)
+lf_casefold(x, upper = FALSE, ..., strict = TRUE)
 
-lf_fold(x, strict = TRUE)
+lf_fold(x, ..., strict = TRUE)
 }
 \arguments{
 \item{x}{A character vector, a \code{\link[=localefree]{localefree()}} vector or a factor (anything
 \code{\link[=as.character]{as.character()}} takes with \code{strict = FALSE}).}
 
+\item{...}{Nothing: an argument here is an error, so that \code{strict} is given
+only by its full name.}
+
 \item{strict}{\code{TRUE} (the default) for the strict mode, \code{FALSE} for base R's
-behavior.  Give it by name.}
+behavior.  It comes after \code{...} in every function, so it is given only by
+its full name; a stray positional argument is an error, never a change of
+mode.}
 
 \item{upper}{Whether to change to upper case.}
 }
