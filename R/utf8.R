@@ -14,15 +14,18 @@
 # localefree_error_invalid_text when any string is not text.
 utf8_text <- function(x, arg = "x", call = rlang::caller_env()) {
   x <- as.vector(x, "character")
-  bytes <- Encoding(x) == "bytes"
-  if (any(bytes)) {
-    out <- x
-    out[!bytes] <- enc2utf8(x[!bytes])
-  } else {
-    out <- enc2utf8(x)
-  }
+  encoding <- Encoding(x)
+  bytes <- encoding == "bytes"
+  # Text that is already UTF-8 (marked so, or unmarked in a UTF-8 session) is
+  # judged by its own bytes, before enc2utf8() sees it: an older R may
+  # translate invalid bytes into an escape such as "<e7>", which is valid.
   # validUTF8() is TRUE for NA.
-  bad <- bytes | !validUTF8(out)
+  utf8 <- encoding == "UTF-8" | (encoding == "unknown" & isTRUE(l10n_info()[["UTF-8"]]))
+  bad <- bytes | (utf8 & !validUTF8(x))
+  out <- x
+  convert <- !bad
+  out[convert] <- enc2utf8(x[convert])
+  bad <- bad | !validUTF8(out)
   if (any(bad)) {
     abort_invalid_text(which(bad), arg, call)
   }

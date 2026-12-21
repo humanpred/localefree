@@ -33,7 +33,9 @@ test_that("every row of localefree_limits() is what the class does", {
   plain <- vctrs::vec_data(x)
   for (i in seq_len(nrow(limits))) {
     row <- limits[i, ]
-    if (!is.na(row$needs) && !requireNamespace(row$needs, quietly = TRUE)) {
+    # rlang::is_installed(), not requireNamespace(): R 4.1's check reads the
+    # argument of requireNamespace() as a package the tests depend on.
+    if (!is.na(row$needs) && !rlang::is_installed(row$needs)) {
       next
     }
     got <- withr::with_collate(collation, limits_eval(row$call, x))

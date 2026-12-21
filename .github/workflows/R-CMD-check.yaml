@@ -1,8 +1,8 @@
 # Workflow derived from https://github.com/r-lib/actions/tree/v2/examples
 # Need help debugging build failures? Start at https://github.com/r-lib/actions#where-to-find-help
 on:
+  # Every branch, so that a branch has its checks before a pull request exists.
   push:
-    branches: [main, master]
   pull_request:
 
 name: R-CMD-check.yaml
@@ -58,6 +58,20 @@ jobs:
         with:
           extra-packages: any::rcmdcheck
           needs: check
+
+      # What the case tests depend on: stringi's ICU and whether its default
+      # locale can be set to Turkish.
+      - name: Report stringi and its ICU
+        shell: Rscript {0}
+        run: |
+          print(packageVersion("stringi"))
+          str(stringi::stri_info())
+          old <- stringi::stri_locale_set("tr_TR")
+          print(stringi::stri_locale_get())
+          print(stringi::stri_trans_toupper("i") == "\u0130")
+          print("tr_TR" %in% stringi::stri_locale_list())
+          stringi::stri_locale_set(old)
+          print(sessionInfo())
 
       - uses: r-lib/actions/check-r-package@v2
         with:
