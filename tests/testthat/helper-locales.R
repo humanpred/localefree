@@ -89,3 +89,18 @@ local_turkish_ctype <- function(env = parent.frame()) {
   }
   testthat::skip("no Turkish session locale in which base R's toupper() follows the locale")
 }
+
+# Expect `expr`, written with base R's function names, to give the same value,
+# warnings and error with the replacements of lf_replacements() bound in place
+# of base R's functions, under every collation this session can set, as base R
+# gives under the collation "C", whose order is the byte order.
+expect_like_base <- function(expr, env = parent.frame()) {
+  expr <- substitute(expr)
+  base <- withr::with_collate("C", outcome(eval(expr, env)))
+  mask <- list2env(lf_replacements(), parent = env)
+  for (collation in available_collations()) {
+    got <- withr::with_collate(collation, outcome(eval(expr, mask)))
+    expect_identical(got, base, info = paste(collation, paste(deparse(expr), collapse = " ")))
+  }
+  invisible(base)
+}

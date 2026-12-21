@@ -53,30 +53,32 @@ text_relop <- function(op, x, y, call = rlang::caller_env()) {
 
 # The values of the vectors in `values` (text, or anything as.vector() turns
 # into text) as their ranks in the byte order of all of them together, each an
-# integer vector with the attributes of the vector it replaces but its class:
-# comparing the ranks is comparing the text.  `missing` gives, for each vector,
-# the positions that are missing (base R's is.na() of the original, which
-# counts NaN); `levels` maps a rank back to its text.
-joint_ranks <- function(values, args, missing = NULL, call = rlang::caller_env()) {
-  text <- lapply(seq_along(values), joint_text, values = values, args = args, missing = missing, call = call)
+# integer vector with the attributes of the vector it replaces (but its class,
+# unless `keep_class` is TRUE): comparing the ranks is comparing the text.
+# `levels` maps a rank back to its text.
+joint_ranks <- function(values, args, keep_class = FALSE, call = rlang::caller_env()) {
+  text <- lapply(seq_along(values), joint_text, values = values, args = args, call = call)
   levels <- byte_levels(unlist(text, use.names = FALSE))
-  ranks <- lapply(seq_along(values), joint_rank_one, values = values, text = text, levels = levels)
+  ranks <- lapply(
+    seq_along(values), joint_rank_one,
+    values = values, text = text, levels = levels, keep_class = keep_class
+  )
   list(ranks = ranks, levels = levels)
 }
 
-joint_text <- function(i, values, args, missing, call) {
-  text <- utf8_text(values[[i]], arg = args[[i]], call = call)
-  if (!is.null(missing)) {
-    text[missing[[i]]] <- NA_character_
-  }
-  text
+joint_text <- function(i, values, args, call) {
+  utf8_text(values[[i]], arg = args[[i]], call = call)
 }
 
-joint_rank_one <- function(i, values, text, levels) {
+joint_rank_one <- function(i, values, text, levels, keep_class) {
   if (is.null(values[[i]])) {
     return(NULL)
   }
   rank <- byte_rank(text[[i]], levels)
+  if (keep_class) {
+    attributes(rank) <- attributes(values[[i]])
+    return(rank)
+  }
   carry_attributes(rank, values[[i]])
 }
 
