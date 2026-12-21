@@ -1,0 +1,38 @@
+url: https://humanpred.github.io/localefree/
+template:
+  bootstrap: 5
+
+reference:
+  - title: Explicit functions
+    desc: >
+      Sort, order, rank, compare and change the case of character vectors,
+      the same on every machine.
+    contents:
+      - text_sort
+      - text_lt
+      - text_min
+      - text_upper
+  - title: Replacements for base R
+    desc: >
+      What base R's functions return for every input, with only the
+      dependence on the locale removed, and the list of them for binding into
+      an evaluation environment.
+    contents:
+      - lf_toupper
+      - lf_sort
+      - lf_lt
+      - lf_replacements
+  - title: The localefree class
+    desc: >
+      A character vector whose ordering and comparison follow the bytes, and
+      where it cannot help.
+    contents:
+      - localefree
+      - localefree_limits
+  - title: Finding locale-dependent code
+    contents:
+      - find_locale_calls
+      - locale_excuse
+  - title: The package
+    contents:
+      - localefree-package
