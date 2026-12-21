@@ -1,0 +1,9 @@
+^README\.Rmd$
+^\.github$
+^.*\.Rproj$
+^\.Rproj\.user$
+^tests/testthat/_problems$
+^tests/testthat/testthat-problems\.rds$
+^_pkgdown\.yml$
+^docs$
+^pkgdown$

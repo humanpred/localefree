@@ -1,0 +1,36 @@
+Package: localefree
+Title: Text Ordering and Case Mapping That Do Not Depend on the Locale
+Version: 0.0.0.9000
+Authors@R:
+    person("Bill", "Denney", email = "wdenney@humanpredictions.com", role = c("aut", "cre"), comment = c(ORCID = "0000-0002-5759-428X"))
+Description: Sorts, orders, ranks and compares text by its UTF-8 bytes, and
+    changes its case by the Unicode default case mapping, so that the same
+    code gives the same result on every machine, whatever the session's
+    locale and collation. Provides explicit functions for character vectors,
+    replacements that return what the base R functions of the same purpose
+    return for every input type with only the dependence on the locale
+    removed, a character vector class whose ordering and comparison follow
+    the bytes, and a scanner that finds calls in R source files whose result
+    depends on the locale.
+License: GPL (>= 3)
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Depends:
+    R (>= 4.1)
+Imports:
+    rlang,
+    stats,
+    stringi,
+    utils,
+    vctrs
+Suggests:
+    dplyr,
+    spelling,
+    testthat (>= 3.0.0),
+    withr
+Config/testthat/edition: 3
+URL: https://humanpred.github.io/localefree/,
+    https://github.com/humanpred/localefree
+BugReports: https://github.com/humanpred/localefree/issues
+Language: en-US
+Config/roxygen2/version: 8.1.2

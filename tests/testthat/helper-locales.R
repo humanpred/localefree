@@ -1,0 +1,70 @@
+# The collations this session can switch to, the current one first.  A
+# collation counts only when it reads back as the one asked for: setting one
+# that is not installed warns and leaves the current one in place.
+available_collations <- function() {
+  current <- Sys.getlocale("LC_COLLATE")
+  candidates <- c("C", "en_US.UTF-8", "de_DE.UTF-8", "tr_TR.UTF-8", "C.UTF-8")
+  usable <- vapply(candidates, collation_settable, logical(1), current = current)
+  unique(c(current, candidates[usable]))
+}
+
+collation_settable <- function(locale, current) {
+  set <- suppressWarnings(Sys.setlocale("LC_COLLATE", locale))
+  Sys.setlocale("LC_COLLATE", current)
+  identical(set, locale)
+}
+
+# The Turkish UTF-8 locales this machine can set for LC_CTYPE, by the same
+# read-back rule.
+turkish_ctype_locales <- function() {
+  current <- Sys.getlocale("LC_CTYPE")
+  candidates <- c("tr_TR.UTF-8", "tr_TR.utf8")
+  usable <- vapply(candidates, ctype_settable, logical(1), current = current)
+  candidates[usable]
+}
+
+ctype_settable <- function(locale, current) {
+  set <- suppressWarnings(Sys.setlocale("LC_CTYPE", locale))
+  Sys.setlocale("LC_CTYPE", current)
+  identical(set, locale)
+}
+
+# Set stringi's default locale for the rest of the calling test, restoring it
+# when the test ends, failing expectations included.
+local_stringi_locale <- function(locale, env = parent.frame()) {
+  old <- suppressMessages(stringi::stri_locale_get())
+  suppressMessages(stringi::stri_locale_set(locale))
+  withr::defer(suppressMessages(stringi::stri_locale_set(old)), envir = env)
+  invisible(old)
+}
+
+# A string with a mark of "bytes"; R cannot mark ASCII text so, so it holds
+# a byte above 0x7f.
+bytes_marked <- function() {
+  x <- "\u00e7abc"
+  Encoding(x) <- "bytes"
+  x
+}
+
+# Bytes that are not valid UTF-8 (a lone Latin-1 c-cedilla), unmarked.
+invalid_utf8 <- function() {
+  rawToChar(as.raw(c(0x66, 0x61, 0xe7, 0x61, 0x64, 0x65)))
+}
+
+latin1_marked <- function() {
+  x <- rawToChar(as.raw(c(0x66, 0x61, 0xe7, 0x61, 0x64, 0x65)))
+  Encoding(x) <- "latin1"
+  x
+}
+
+# What evaluating `expr` gives: its value, the messages of its warnings in
+# order, and the message of its error (NULL when there is none).  Two calls
+# that should behave alike are compared with expect_identical() on this.
+outcome <- function(expr) {
+  value <- NULL
+  warnings <- testthat::capture_warnings(value <- tryCatch(expr, error = identity))
+  if (inherits(value, "error")) {
+    return(list(value = NULL, warnings = warnings, error = conditionMessage(value)))
+  }
+  list(value = value, warnings = warnings, error = NULL)
+}
