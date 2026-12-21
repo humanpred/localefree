@@ -40,8 +40,12 @@ given only by its full name.}
 
 \item{strict}{\code{TRUE} (the default) for the strict mode, \code{FALSE} for base R's
 behavior.  It comes after \code{...} in every function, so it is given only by
-its full name; a stray positional argument is an error, never a change of
-mode.}
+its full name.  A stray positional argument is never a change of mode: it
+is an error, but in \code{lf_order()}, where it is one more key, and in
+\code{lf_sort()}, where it is \code{na.last} as in base R.  With \code{strict = FALSE}
+the result is identical to base R's for every call base R accepts; a call
+base R rejects (an argument it does not take, for one) is rejected too,
+sometimes with the package's classed error in place of base R's own.}
 
 \item{na.last}{Where missing values go: \code{TRUE} last, \code{FALSE} first, \code{NA}
 removed; for \code{lf_rank()} also \code{"keep"}.}
@@ -76,7 +80,10 @@ argument is an error of class \code{localefree_error_argument}.
 \item \code{lf_order()} takes one or more keys: text by its bytes, and a number, a
 logical value, a date or a factor's codes as base R orders them (none of
 which depends on the locale).  \code{decreasing} may give one value for each
-key.  \code{method} is refused.
+key.  \code{method} is refused.  As in \code{\link[=order]{order()}}, every argument before
+\code{na.last} is a key: a logical vector is a key, and so is an argument with
+any other name, \code{stri = FALSE} included; \code{strict} is matched only by its
+full name.
 \item \code{lf_rank()} returns the ranks, as \code{\link[=rank]{rank()}} does; \code{na.last} also takes
 \code{"keep"}.
 \item \code{lf_xtfrm()} returns the integer key \code{\link[=xtfrm]{xtfrm()}} returns for text: the

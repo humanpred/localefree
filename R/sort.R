@@ -19,7 +19,10 @@
 #' * `lf_order()` takes one or more keys: text by its bytes, and a number, a
 #'   logical value, a date or a factor's codes as base R orders them (none of
 #'   which depends on the locale).  `decreasing` may give one value for each
-#'   key.  `method` is refused.
+#'   key.  `method` is refused.  As in [order()], every argument before
+#'   `na.last` is a key: a logical vector is a key, and so is an argument with
+#'   any other name, `stri = FALSE` included; `strict` is matched only by its
+#'   full name.
 #' * `lf_rank()` returns the ranks, as [rank()] does; `na.last` also takes
 #'   `"keep"`.
 #' * `lf_xtfrm()` returns the integer key [xtfrm()] returns for text: the
@@ -71,8 +74,12 @@
 #' @param ties.method How tied strings are ranked, as for [rank()].
 #' @param strict `TRUE` (the default) for the strict mode, `FALSE` for base R's
 #'   behavior.  It comes after `...` in every function, so it is given only by
-#'   its full name; a stray positional argument is an error, never a change of
-#'   mode.
+#'   its full name.  A stray positional argument is never a change of mode: it
+#'   is an error, but in `lf_order()`, where it is one more key, and in
+#'   `lf_sort()`, where it is `na.last` as in base R.  With `strict = FALSE`
+#'   the result is identical to base R's for every call base R accepts; a call
+#'   base R rejects (an argument it does not take, for one) is rejected too,
+#'   sometimes with the package's classed error in place of base R's own.
 #' @returns As described for each mode.  `strict` that is not `TRUE` or `FALSE`
 #'   is an error of class `localefree_error_argument`, as is an argument that
 #'   only the other mode takes.
@@ -93,6 +100,23 @@ lf_sort <- function(x, decreasing = FALSE, ..., strict = TRUE) {
   check_flag(strict, "strict")
   if (strict) {
     dots <- list(...)
+    # A name sort() itself does not take (`str` for `strict`, a misspelling) is
+    # refused in either mode; the arguments of base R's sort() are taken only
+    # in base mode, an unnamed one as its `na.last`.
+    unknown <- unexpected_dots(dots[nzchar(names2(dots))], c("na.last", sort_base_arguments))
+    if (length(unknown) > 0L) {
+      lf_abort(
+        c(
+          sprintf(
+            "%s %s of `lf_sort()`.", paste(unknown, collapse = ", "),
+            if (length(unknown) == 1L) "is not an argument" else "are not arguments"
+          ),
+          i = "Write `strict` in full: it is matched only by its whole name."
+        ),
+        class = "argument",
+        argument = unknown
+      )
+    }
     other <- unexpected_dots(dots, "na.last")
     if (length(other) > 0L) {
       abort_mode_arguments(other, strict = TRUE)
@@ -123,6 +147,15 @@ lf_sort <- function(x, decreasing = FALSE, ..., strict = TRUE) {
     return(sort(x, decreasing = decreasing, ...))
   }
   sort_text(x, decreasing = decreasing, ...)
+}
+
+# The arguments base R's sort() takes for text besides `na.last`.
+sort_base_arguments <- c("partial", "method", "index.return")
+
+# The names of the elements of `x`, "" for each where it has none.
+names2 <- function(x) {
+  names <- names(x)
+  if (is.null(names)) rep("", length(x)) else names
 }
 
 # base R's sort.default() for an object, with order() made locale-free.

@@ -157,3 +157,36 @@ test_that("in strict mode a logical NA is missing text wherever text is taken", 
   expect_identical(lf_pmin(localefree(c("a", "b")), NA), localefree(c(NA_character_, NA_character_)))
   expect_identical(pmin(localefree(c("a", "b")), NA), localefree(c(NA_character_, NA_character_)))
 })
+
+test_that("a misspelled or partial name is not an argument, in lf_sort() as elsewhere", {
+  err <- expect_error(lf_sort("a", str = FALSE), class = "localefree_error_argument")
+  expect_match(conditionMessage(err), "`str` is not an argument of `lf_sort()`.", fixed = TRUE)
+  expect_match(conditionMessage(err), "Write `strict` in full", fixed = TRUE)
+  err <- expect_error(lf_sort("a", foo = 1, bar = 2), class = "localefree_error_argument")
+  expect_match(conditionMessage(err), "`foo`, `bar` are not arguments of `lf_sort()`.", fixed = TRUE)
+  # The arguments of base R's sort() belong to base mode.
+  err <- expect_error(lf_sort("a", partial = 1), class = "localefree_error_argument")
+  expect_match(conditionMessage(err), "`partial` is taken only with `strict = FALSE`", fixed = TRUE)
+})
+
+test_that("a call base R rejects is rejected in base mode too", {
+  rejected <- list(
+    lf_toupper = list("a", 1), lf_tolower = list("a", 1), lf_casefold = list("a", FALSE, 1),
+    lf_xtfrm = list("a", 1), lf_rank = list("a", TRUE, "average", 1), lf_lt = list("a", "b", 1),
+    lf_le = list("a", "b", 1), lf_gt = list("a", "b", 1), lf_ge = list("a", "b", 1)
+  )
+  base <- list(
+    lf_toupper = toupper, lf_tolower = tolower, lf_casefold = casefold, lf_xtfrm = xtfrm, lf_rank = rank,
+    lf_lt = `<`, lf_le = `<=`, lf_gt = `>`, lf_ge = `>=`
+  )
+  for (name in names(rejected)) {
+    expect_error(do.call(base[[name]], rejected[[name]]), info = name)
+    fun <- get(name, envir = asNamespace("localefree"))
+    expect_error(
+      do.call(fun, c(rejected[[name]], list(strict = FALSE))),
+      class = "localefree_error_argument", info = name
+    )
+  }
+  # Where base R raises its own error for an argument it does not take, so does base mode.
+  expect_identical(outcome(lf_sort(c("b", "a"), foo = 1, strict = FALSE)), outcome(sort(c("b", "a"), foo = 1)))
+})

@@ -23,8 +23,12 @@ only by its full name.}
 
 \item{strict}{\code{TRUE} (the default) for the strict mode, \code{FALSE} for base R's
 behavior.  It comes after \code{...} in every function, so it is given only by
-its full name; a stray positional argument is an error, never a change of
-mode.}
+its full name.  A stray positional argument is never a change of mode: it
+is an error, but in \code{lf_order()}, where it is one more key, and in
+\code{lf_sort()}, where it is \code{na.last} as in base R.  With \code{strict = FALSE}
+the result is identical to base R's for every call base R accepts; a call
+base R rejects (an argument it does not take, for one) is rejected too,
+sometimes with the package's classed error in place of base R's own.}
 }
 \value{
 A logical vector, with the attributes base R gives it.
