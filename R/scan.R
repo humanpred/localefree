@@ -123,7 +123,8 @@
 #' find_locale_calls(file)
 #'
 #' # Excuse a call that orders numbers.
-#' find_locale_calls(file, excuses = locale_excuse(file, "ranks", "sort", "x is numeric"), rules = "all")
+#' numeric <- locale_excuse(file, "ranks", "sort", "x is numeric")
+#' find_locale_calls(file, excuses = numeric, rules = "all")
 #'
 #' # Every group, so the sort() calls too.
 #' find_locale_calls(file, rules = "all")
