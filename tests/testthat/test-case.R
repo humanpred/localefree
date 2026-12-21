@@ -28,27 +28,39 @@ test_that("lf_fold() is Unicode's full case folding", {
   expect_identical(lf_fold(c(" A ", NA)), c(" a ", NA))
 })
 
+# The premise of the next test: stringi's own calls without a fixed locale
+# follow its default locale, so that the next test proves something where
+# they do.  Some builds of stringi set and report the default locale but do
+# not case by it; there this test is skipped (see skip_unless_stringi_follows()).
+test_that("stringi's own case mapping follows its default locale, \"root\" and \"und\" included", {
+  for (locale in c("tr_TR", "az_AZ")) {
+    skip_unless_stringi_follows(locale)
+    local_stringi_locale(locale)
+    expect_identical(stringi::stri_trans_toupper("i"), "\u0130", info = locale)
+    expect_identical(stringi::stri_trans_tolower("I"), "\u0131", info = locale)
+    expect_identical(stringi::stri_trans_toupper("i", locale = "root"), "\u0130", info = locale)
+    expect_identical(stringi::stri_trans_toupper("i", locale = "und"), "\u0130", info = locale)
+  }
+  skip_unless_stringi_follows("lt_LT")
+  local_stringi_locale("lt_LT")
+  expect_identical(stringi::stri_trans_tolower("\u00cc"), "i\u0307\u0300")
+})
+
+# The package's own results under each default locale, asserted everywhere:
+# they do not depend on whether stringi follows its default.
 test_that("the case functions do not follow stringi's default locale", {
   x <- c("i", "I", "\u0130", "\u0131", "pcall")
   upper <- c("I", "I", "\u0130", "I", "PCALL")
   lower <- c("i", "i", "i\u0307", "\u0131", "pcall")
   fold <- c("i", "i", "i\u0307", "\u0131", "pcall")
-  for (locale in c("tr_TR", "az_AZ")) {
+  for (locale in c("tr_TR", "az_AZ", "lt_LT")) {
     local_stringi_locale(locale)
-    # stringi's own calls without a fixed locale do change, so the test proves something.
-    expect_identical(stringi::stri_trans_toupper("i"), "\u0130", info = locale)
-    expect_identical(stringi::stri_trans_tolower("I"), "\u0131", info = locale)
-    expect_identical(stringi::stri_trans_toupper("i", locale = "root"), "\u0130", info = locale)
-    expect_identical(stringi::stri_trans_toupper("i", locale = "und"), "\u0130", info = locale)
     expect_identical(lf_toupper(x), upper, info = locale)
     expect_identical(lf_tolower(x), lower, info = locale)
     expect_identical(lf_fold(x), fold, info = locale)
+    # Lithuanian keeps the dot of an i with an accent; these functions do not.
+    expect_identical(lf_tolower("\u00cc"), "\u00ec", info = locale)
   }
-  # Lithuanian keeps the dot of an i with an accent; these functions do not.
-  local_stringi_locale("lt_LT")
-  expect_identical(stringi::stri_trans_tolower("\u00cc"), "i\u0307\u0300")
-  expect_identical(lf_tolower("\u00cc"), "\u00ec")
-  expect_identical(lf_toupper(x), upper)
 })
 
 test_that("the case functions do not follow a Turkish session locale, where base R does", {
@@ -142,7 +154,6 @@ test_that("beyond ASCII the mapping is Unicode's full one, the same in every loc
   )
   for (locale in c("tr_TR", "az_AZ", "lt_LT")) {
     local_stringi_locale(locale)
-    expect_identical(stringi::stri_trans_toupper("i") == "\u0130", locale != "lt_LT", info = locale)
     expect_identical(lf_toupper("i"), "I", info = locale)
     expect_identical(lf_tolower(c("I", "\u00cc")), c("i", "\u00ec"), info = locale)
   }

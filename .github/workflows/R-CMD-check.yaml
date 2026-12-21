@@ -9,6 +9,12 @@ name: R-CMD-check.yaml
 
 permissions: read-all
 
+# A newer push to the same branch or pull request cancels the run it supersedes,
+# so a branch with a pull request does not run the matrix twice to the end.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   R-CMD-check:
     runs-on: ${{ matrix.config.os }}
@@ -20,9 +26,9 @@ jobs:
       matrix:
         config:
           - {os: macos-latest,   r: 'release'}
-          - {os: windows-latest, r: 'release'}
+          - {os: windows-latest, r: 'release', stringi_locale: true, native_locale: true}
           - {os: ubuntu-latest,  r: 'devel', http-user-agent: 'release'}
-          - {os: ubuntu-latest,  r: 'release', locales: true}
+          - {os: ubuntu-latest,  r: 'release', locales: true, stringi_locale: true}
           - {os: ubuntu-latest,  r: 'oldrel-1'}
           # The floor in DESCRIPTION.
           - {os: ubuntu-latest,  r: '4.1'}
@@ -36,6 +42,12 @@ jobs:
       # On the job with the locales installed, the comparisons with base R in
       # a Turkish session locale fail, rather than skip, when it cannot be set.
       LOCALEFREE_REQUIRE_TURKISH: ${{ matrix.config.locales && 'true' || 'false' }}
+      # Where stringi cases by its default locale today, the tests that rely on
+      # it fail, rather than skip, if that changes.
+      LOCALEFREE_REQUIRE_STRINGI_LOCALE: ${{ matrix.config.stringi_locale && 'true' || 'false' }}
+      # Where a session whose native encoding is not UTF-8 can be set (Windows,
+      # code page 932), the tests of such sessions fail rather than skip.
+      LOCALEFREE_REQUIRE_NATIVE_LOCALE: ${{ matrix.config.native_locale && 'true' || 'false' }}
 
     steps:
       - uses: actions/checkout@v6

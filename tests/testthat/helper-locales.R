@@ -31,6 +31,31 @@ local_stringi_locale <- function(locale, env = parent.frame()) {
   invisible(old)
 }
 
+# Whether stringi's own case mapping follows its default locale on this build:
+# with `locale` as the default, a mapping that locale changes.
+stringi_follows_default <- function(locale) {
+  local_stringi_locale(locale)
+  if (locale == "lt_LT") {
+    return(identical(stringi::stri_trans_tolower("\u00cc"), "i\u0307\u0300"))
+  }
+  identical(stringi::stri_trans_toupper("i"), "\u0130")
+}
+
+# Skip the calling test where stringi does not case by its default locale,
+# which is so on some builds (one compiled from source for R 4.1 sets and
+# reports the default locale and still cases by the root locale); fail
+# instead when LOCALEFREE_REQUIRE_STRINGI_LOCALE is "true" (the CI jobs where
+# it holds).
+skip_unless_stringi_follows <- function(locale) {
+  if (stringi_follows_default(locale)) {
+    return(invisible(TRUE))
+  }
+  if (identical(Sys.getenv("LOCALEFREE_REQUIRE_STRINGI_LOCALE"), "true")) {
+    testthat::fail(sprintf("LOCALEFREE_REQUIRE_STRINGI_LOCALE is true, but stringi does not case by %s", locale))
+  }
+  testthat::skip(sprintf("stringi on this build does not follow its default locale (%s) in case mapping", locale))
+}
+
 # A string with a mark of "bytes"; R cannot mark ASCII text so, so it holds
 # a byte above 0x7f.
 bytes_marked <- function() {

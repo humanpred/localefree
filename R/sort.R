@@ -179,21 +179,17 @@ sort_text <- function(x, partial = NULL, na.last = NA, decreasing = FALSE,
   y
 }
 
-# base R's partial sort of text: up to ten positions are checked to be within
-# the text (as psort() checks them) and the text is then fully sorted, which
-# puts every position in its place; no position leaves the text as it is.  As
-# base R's psort() and sort() do here, the result has no names.
+# base R's partial sort of text: the positions are checked by base R's own
+# partial sort of the positions of the text, so that a position outside the
+# text is base R's error, in the words of the running version of R, and the
+# text is then fully sorted, which puts every position in its place; no
+# position leaves the text as it is.  As base R's psort() and sort() do here,
+# the result has no names.
 partial_sort_text <- function(x, key, partial) {
   if (length(partial) == 0L) {
     return(unname(x))
   }
-  if (length(partial) <= 10L) {
-    positions <- as.integer(sort(partial, method = "radix"))
-    outside <- positions[positions < 1L | positions > length(x)]
-    if (length(outside) > 0L) {
-      lf_abort(sprintf("'partial' index %d outside bounds", outside[1L]), class = "base_argument")
-    }
-  }
+  sort.int(seq_along(x), partial = partial)
   unname(x[order(key, method = "radix")])
 }
 

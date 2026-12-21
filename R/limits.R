@@ -74,8 +74,11 @@ localefree_limits <- function() {
       needs = "dplyr"
     ),
     limit_row('match("a", x)', "no locale involved", NA, note = "also `%in%`"),
-    limit_row('intersect(x, c("a", "B"))', "no locale involved", TRUE, note = "also `setdiff()`"),
-    limit_row('setdiff(x, "a")', "no locale involved", TRUE),
+    limit_row(
+      'intersect(x, c("a", "B"))', "no locale involved", set_keeps_class(),
+      note = "also `setdiff()`; R 4.1 drops the class here, later versions keep it"
+    ),
+    limit_row('setdiff(x, "a")', "no locale involved", set_keeps_class()),
     limit_row("local({ f <- tempfile(); saveRDS(x, f); readRDS(f) })", "no locale involved", TRUE),
     limit_row(
       'eval(str2lang(paste(deparse(x), collapse = "")))', "no locale involved", TRUE,
@@ -134,6 +137,13 @@ localefree_limits <- function() {
       note = "also `sub()` and `gsub()`: matching without case follows the session's locale"
     )
   )
+}
+
+# Whether base R's intersect() and setdiff() keep the class of their first
+# argument: measured as kept on R 4.5 and 4.6 and dropped on R 4.1; the
+# version that changed it is taken to be 4.2.0.
+set_keeps_class <- function() {
+  getRversion() >= "4.2.0"
 }
 
 limit_row <- function(call, result, class_kept, needs = NA_character_, note = "") {

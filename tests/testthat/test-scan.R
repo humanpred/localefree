@@ -183,7 +183,7 @@ test_that("find_locale_calls() takes a package, a directory or files", {
   expect_identical(find_locale_calls(file.path(root, "R"), rules = "all")$file, c("a.R", "b.r"))
   one <- file.path(root, "R", "a.R")
   expect_identical(find_locale_calls(one, rules = "all")$file, file_label(one))
-  expect_identical(file_label(one), gsub("\\", "/", one, fixed = TRUE))
+  expect_identical(file_label(one), gsub("/+", "/", gsub("\\", "/", one, fixed = TRUE)))
   expect_identical(find_locale_calls(c(one, file.path(root, "R", "b.r")), rules = "all")$call, c("toupper", "tolower"))
 })
 
