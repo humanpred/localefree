@@ -48,8 +48,9 @@ or order text by the session's collation, and reports each with the reason.
 It reads the files with base R's parser (the parse data, not text
 matching), so a call in a comment, a roxygen \verb{@examples} block or a string
 is not reported, and a name is found whether it is called, written in
-backticks, passed as a function (\code{lapply(x, toupper)}), named in
-\code{\link[=do.call]{do.call()}}, or named in a string (see below).  Member access such as
+backticks or as a string (\code{"sort"(x)}), passed as a function
+(\code{lapply(x, toupper)}), named in \code{\link[=do.call]{do.call()}}, or named in a string (see
+below).  Member access such as
 \code{x$sort} is not a call.  A call qualified with another package's namespace
 (\code{mypkg::sort()}) is not reported.
 }
@@ -124,14 +125,18 @@ holds.  While the function holds exactly \code{n} of them they are excused; when
 it holds more or fewer, every one is reported again, so a call added to an
 excused function is seen.  A row that excuses nothing is reported as a
 stale excuse, so the list cannot outlive the code; a row for a function
-that no selected group looks for is ignored.
+that no selected group looks for is ignored, and a row whose \code{call} is not
+a function the scanner looks for in any group (a misspelling) is an
+error.
 }
 
 \section{Files}{
 
 Files are read as UTF-8; a file that is not is an error.  A directory is not
 scanned recursively.  Only \code{.R} and \code{.r} files are scanned; an R Markdown or
-Quarto document given by name is an error.  The result is in the byte order
+Quarto document given by name is an error, as is a file holding a NUL
+byte.  A file given twice, under two spellings of its path (\code{a.R},
+\code{./a.R}, \code{sub/../a.R}), is scanned once.  The result is in the byte order
 of the file names and then by line, whatever order the files were given
 in.
 }

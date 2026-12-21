@@ -5,8 +5,9 @@
 #' It reads the files with base R's parser (the parse data, not text
 #' matching), so a call in a comment, a roxygen `@examples` block or a string
 #' is not reported, and a name is found whether it is called, written in
-#' backticks, passed as a function (`lapply(x, toupper)`), named in
-#' [do.call()], or named in a string (see below).  Member access such as
+#' backticks or as a string (`"sort"(x)`), passed as a function
+#' (`lapply(x, toupper)`), named in [do.call()], or named in a string (see
+#' below).  Member access such as
 #' `x$sort` is not a call.  A call qualified with another package's namespace
 #' (`mypkg::sort()`) is not reported.
 #'
@@ -75,12 +76,16 @@
 #' it holds more or fewer, every one is reported again, so a call added to an
 #' excused function is seen.  A row that excuses nothing is reported as a
 #' stale excuse, so the list cannot outlive the code; a row for a function
-#' that no selected group looks for is ignored.
+#' that no selected group looks for is ignored, and a row whose `call` is not
+#' a function the scanner looks for in any group (a misspelling) is an
+#' error.
 #'
 #' @section Files:
 #' Files are read as UTF-8; a file that is not is an error.  A directory is not
 #' scanned recursively.  Only `.R` and `.r` files are scanned; an R Markdown or
-#' Quarto document given by name is an error.  The result is in the byte order
+#' Quarto document given by name is an error, as is a file holding a NUL
+#' byte.  A file given twice, under two spellings of its path (`a.R`,
+#' `./a.R`, `sub/../a.R`), is scanned once.  The result is in the byte order
 #' of the file names and then by line, whatever order the files were given
 #' in.
 #'
@@ -135,6 +140,20 @@
 find_locale_calls <- function(path = ".", excuses = NULL, rules = "case") {
   rules <- check_rules(rules)
   excuses <- check_excuses(excuses)
+  unknown <- setdiff(excuses$call, scan_rules()$name)
+  if (length(unknown) > 0L) {
+    lf_abort(
+      c(
+        sprintf(
+          "An excuse names a function the scanner never reports: %s.",
+          paste0("`", unknown, "`", collapse = ", ")
+        ),
+        i = "`call` is the name of a function the scanner looks for, such as \"sort\" or \"toupper\"."
+      ),
+      class = "excuses",
+      unknown = unknown
+    )
+  }
   files <- scan_targets(path)
   selected <- scan_rules()
   selected <- selected[selected$group %in% rules, , drop = FALSE]
@@ -194,8 +213,8 @@ expect_locale_free <- function(path = ".", excuses = NULL, rules = "case") {
 #'   reports it (see the section below).
 #' @param call The name of the function called (`"sort"`, `"toupper"`).
 #' @param reason Why the calls do not depend on the locale.
-#' @param n How many calls of `call` the function holds, a whole number of 1
-#'   or more.
+#' @param n How many calls of `call` the function holds, a whole number from
+#'   1 to the largest integer.
 #' @returns A data frame with the columns `file`, `fn`, `call`, `reason` and
 #'   `n`.  A value that is not text (or for `n` a count), a missing or empty
 #'   value (but an empty `fn`), or lengths that do not recycle, are an error of
@@ -279,7 +298,7 @@ scan_rule <- function(name, package, group, unless, why, locale_at = NA_integer_
   data.frame(name = name, package = package, group = group, unless = unless, why = why, locale_at = locale_at)
 }
 
-# The groups `rules` names: "all" is every group, including any added later.
+# The groups `rules` names: "all" is every group in scan_groups.
 check_rules <- function(rules, call = rlang::caller_env()) {
   if (identical(rules, "all")) {
     return(scan_groups)
@@ -349,16 +368,22 @@ scan_targets <- function(path, call = rlang::caller_env()) {
       call = call
     )
   }
-  data.frame(path = path, file = file_label(path))
+  # One file under two spellings ("a.R" and "./a.R") is scanned once.
+  label <- file_label(path)
+  keep <- !duplicated(label)
+  data.frame(path = path[keep], file = label[keep])
 }
 
-# A path as it is reported and matched: forward slashes, and without "./"
-# steps, so that "./a.R" and "a.R" are the same file.
+# A path as it is reported and matched: forward slashes, without "./" steps
+# and with "dir/../" steps resolved, so that "./a.R", "sub/../a.R" and "a.R"
+# are the same file.  Only the text is changed: the path is not made absolute,
+# so the label is the same on every machine.
 file_label <- function(path) {
   label <- gsub("\\\\", "/", path)
   label <- gsub("/+", "/", label)
   repeat {
     shorter <- sub("(^|/)\\./", "\\1", label)
+    shorter <- sub("(^|/)(?!\\.\\./)[^/]+/\\.\\./", "\\1", shorter, perl = TRUE)
     if (identical(shorter, label)) {
       return(label)
     }
@@ -375,6 +400,18 @@ empty_flags <- function() {
 
 # The reported calls of file `i` of `files`.
 scan_one_file <- function(i, files, rules) {
+  bytes <- readBin(files$path[i], "raw", n = file.size(files$path[i]))
+  if (any(bytes == as.raw(0L))) {
+    lf_abort(
+      c(
+        sprintf("`%s` is not text: it holds a NUL byte.", files$file[i]),
+        i = "Sources are read as UTF-8 text."
+      ),
+      class = "encoding",
+      path = files$file[i],
+      call = NULL
+    )
+  }
   lines <- readLines(files$path[i], encoding = "UTF-8", warn = FALSE)
   pd <- parse_data(lines, files$file[i])
   if (is.null(pd) || nrow(rules) == 0L) {
@@ -431,7 +468,7 @@ site_rows <- function(id, line, call, why) {
 # another package and not a member access, whose arguments do not make them
 # locale-free.
 called_sites <- function(pd, rules) {
-  calls <- pd[pd$token == "SYMBOL_FUNCTION_CALL", , drop = FALSE]
+  calls <- pd[pd$token == "SYMBOL_FUNCTION_CALL" | (pd$token == "STR_CONST" & is_call_head(pd)), , drop = FALSE]
   calls$name <- bare_name(calls$text)
   calls <- calls[calls$name %in% rules$name, , drop = FALSE]
   keep <- vapply(seq_len(nrow(calls)), called_site_reported, logical(1L), calls = calls, pd = pd, rules = rules)
@@ -565,10 +602,30 @@ string_sites <- function(pd, rules) {
   strings$name <- bare_name(strings$text)
   named <- strings$name %in% case |
     (strings$name %in% rules$name & vapply(strings$id, string_given_as_function, logical(1L), pd = pd))
-  strings <- strings[named & !in_do_call_first(strings$id, pd), , drop = FALSE]
+  # A string that is the function of a call is reported as a call.
+  head <- is_call_head(pd)[pd$token == "STR_CONST"]
+  strings <- strings[named & !in_do_call_first(strings$id, pd) & !head, , drop = FALSE]
   rule <- rules[match(strings$name, rules$name), , drop = FALSE]
   why <- paste0(rule$why, "; named in a string, its arguments cannot be read", recycle0 = TRUE)
   site_rows(strings$id, strings$line1, strings$name, why)
+}
+
+# Whether each token of `pd` is the function of a call: the whole of the
+# expression that a call's opening bracket follows (`"sort"` in `"sort"(x)`).
+is_call_head <- function(pd) {
+  parent <- pd$parent
+  grand <- pd$parent[match(parent, pd$id)]
+  # The first child of the call is the function's expression; "(" follows it.
+  open <- pd$token == "'('"
+  calls <- unique(pd$parent[open])
+  heads <- vapply(calls, call_head_id, integer(1L), pd = pd)
+  parent %in% heads & !is.na(grand)
+}
+
+call_head_id <- function(call_id, pd) {
+  kids <- children(pd, call_id)
+  at <- which(kids$token == "'('")[1L]
+  if (is.na(at) || at < 2L || kids$token[at - 1L] != "expr") NA_integer_ else kids$id[at - 1L]
 }
 
 # Whether the string `id` is an argument of a call of a function that takes a
@@ -766,8 +823,11 @@ check_excuses <- function(excuses, call = rlang::caller_env()) {
     }
   }
   n <- if ("n" %in% names(excuses)) excuses$n else rep(1L, nrow(excuses))
-  if (!is.numeric(n) || anyNA(n) || any(n < 1 | n != round(n))) {
-    lf_abort("`excuses$n` must be whole numbers of 1 or more.", class = "excuses", argument = "n", call = call)
+  if (!is.numeric(n) || anyNA(n) || any(!is.finite(n) | n < 1 | n != round(n) | n > .Machine$integer.max)) {
+    lf_abort(
+      "`excuses$n` must be whole numbers from 1 to the largest integer.",
+      class = "excuses", argument = "n", call = call
+    )
   }
   out <- data.frame(
     file = file_label(excuses$file), fn = excuses$fn, call = excuses$call, reason = excuses$reason, n = as.integer(n)

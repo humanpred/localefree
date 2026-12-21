@@ -69,8 +69,8 @@ test_that("every row of localefree_limits() is what the class does", {
       expect_identical(identical(limits_value(got), bytes), row$result == "keeps the byte order", info = info)
       decided <- TRUE
     }
-    if (row$result %in% c("keeps the byte order", "ignores the class") && !decided &&
-      !(row$call %in% names(limits_proven_elsewhere))) {
+    orders <- row$result %in% c("keeps the byte order", "ignores the class")
+    if (orders && !decided && !(row$call %in% names(limits_proven_elsewhere))) {
       undecided <- c(undecided, row$call)
     }
     if (is.na(row$class_kept)) {

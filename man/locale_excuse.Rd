@@ -17,8 +17,8 @@ reports it (see the section below).}
 
 \item{reason}{Why the calls do not depend on the locale.}
 
-\item{n}{How many calls of \code{call} the function holds, a whole number of 1
-or more.}
+\item{n}{How many calls of \code{call} the function holds, a whole number from
+1 to the largest integer.}
 }
 \value{
 A data frame with the columns \code{file}, \code{fn}, \code{call}, \code{reason} and

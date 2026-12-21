@@ -409,3 +409,55 @@ test_that("files given by name are reported in byte order, and ./ paths as plain
   expect_identical(find_locale_calls(c("./b.R", "a.R"), rules = "all")$file, c("a.R", "b.R"))
   expect_identical(file_label(c("./x/./y.R", "x//y.R", "x\\y.R")), c("x/y.R", "x/y.R", "x/y.R"))
 })
+
+test_that("an excuse for a function the scanner never reports, or with an impossible count, is refused", {
+  root <- scan_fixture("f <- function(x) sort(x)")
+  err <- expect_error(
+    find_locale_calls(root, locale_excuse("a.R", "f", "sorrt", "numbers"), rules = "all"),
+    class = "localefree_error_excuses"
+  )
+  expect_identical(err$unknown, "sorrt")
+  # A real rule in a group not looked for is ignored, as documented.
+  expect_identical(nrow(find_locale_calls(root, locale_excuse("a.R", "f", "sort", "numbers"))), 0L)
+  for (n in list(1e10, Inf, -Inf, NaN)) {
+    expect_error(locale_excuse("a.R", "f", "sort", "r", n = n), class = "localefree_error_excuses")
+  }
+})
+
+test_that("a call whose function is written as a string is a call", {
+  root <- scan_fixture(c(
+    "a <- \"sort\"(x)",
+    "b <- 'toupper'(x)",
+    "c <- \"sort\"(x, method = \"radix\")",
+    "d <- 'toupper'('abc')"
+  ))
+  found <- find_locale_calls(root, rules = "all")
+  expect_identical(found$fn, c("a", "b"))
+  expect_identical(found$call, c("sort", "toupper"))
+  expect_identical(found$why[2L], "changes case by the session's locale (LC_CTYPE)")
+})
+
+test_that("one file under two spellings is scanned once, and dir/../ steps are resolved", {
+  root <- withr::local_tempdir()
+  dir.create(file.path(root, "sub"))
+  writeLines("f <- function(x) c(sort(x), sort(x))", file.path(root, "a.R"))
+  withr::local_dir(root)
+  found <- find_locale_calls(c("a.R", "./a.R", "sub/../a.R"), rules = "all")
+  expect_identical(found$file, c("a.R", "a.R"))
+  expect_identical(
+    nrow(find_locale_calls(c("a.R", "./a.R"), locale_excuse("a.R", "f", "sort", "numbers", n = 2L), rules = "all")),
+    0L
+  )
+  expect_identical(
+    file_label(c("sub/../a.R", "x/y/../../a.R", "../a.R", "x/../../a.R")),
+    c("a.R", "a.R", "../a.R", "../a.R")
+  )
+})
+
+test_that("a source file with a NUL byte is refused, not read as nothing", {
+  root <- withr::local_tempdir()
+  path <- file.path(root, "nul.R")
+  writeBin(c(charToRaw("toupper(x)\n"), as.raw(0L), charToRaw("\n")), path)
+  err <- expect_error(find_locale_calls(path), class = "localefree_error_encoding")
+  expect_match(conditionMessage(err), "holds a NUL byte", fixed = TRUE)
+})
