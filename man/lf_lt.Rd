@@ -61,8 +61,9 @@ character vector with a class that has no such method is compared as text.
 A data frame's own \code{Ops} method compares each column with base R's
 operator, so a data frame compared with text still follows the collation.
 
-In both modes text that is not valid UTF-8, or is marked as bytes, is an
-error of class \code{localefree_error_invalid_text}.
+In both modes text is read as the section "What text is" of \code{\link[=lf_sort]{lf_sort()}}
+describes; text that fails is an error of class
+\code{localefree_error_invalid_text}.
 }
 
 \examples{

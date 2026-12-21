@@ -121,3 +121,21 @@ expect_like_base <- function(expr, env = parent.frame()) {
   }
   invisible(base)
 }
+
+# Set LC_CTYPE to the first of `candidates` this machine can set, for the rest
+# of the calling test; skip where none can be set, or fail when `required`
+# names an environment variable that is "true".
+local_ctype <- function(candidates, required = NULL, env = parent.frame()) {
+  for (locale in candidates) {
+    if (ctype_settable(locale)) {
+      # Windows R warns that a code page other than UTF-8 "may cause problems":
+      # that is what these tests are about.
+      suppressWarnings(withr::local_locale(c(LC_CTYPE = locale), .local_envir = env))
+      return(invisible(locale))
+    }
+  }
+  if (!is.null(required) && identical(Sys.getenv(required), "true")) {
+    testthat::fail(sprintf("%s is true, but none of %s can be set", required, paste(candidates, collapse = ", ")))
+  }
+  testthat::skip(sprintf("none of the locales %s can be set here", paste(candidates, collapse = ", ")))
+}

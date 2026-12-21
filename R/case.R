@@ -53,10 +53,9 @@
 #' attributes of character input are kept.  `lf_fold()` does the same with
 #' case folding.
 #'
-#' In both modes text marked Latin-1, or in the native encoding, is read as the
-#' characters it holds and returned as UTF-8; text that is not valid UTF-8, or
-#' is marked as bytes, is an error of class `localefree_error_invalid_text`
-#' (base R also gives an error).
+#' In both modes text is read as the section "What text is" of [lf_sort()]
+#' describes and returned as UTF-8; text that fails is an error of class
+#' `localefree_error_invalid_text` (base R also gives an error).
 #'
 #' @param x A character vector, a [localefree()] vector or a factor (anything
 #'   [as.character()] takes with `strict = FALSE`).

@@ -40,9 +40,18 @@
 #' bytes, is an error of class `localefree_error_invalid_text`.
 #' [lf_replacements()] returns these forms under base R's names.
 #'
-#' In both modes text marked Latin-1, or in the native encoding, is read as
-#' the characters it holds, and text that is not valid UTF-8, or is marked as
-#' bytes, is refused with an error of class `localefree_error_invalid_text`.
+#' @section What text is:
+#' Every function of the package reads text the same way, in both modes.  Text
+#' marked UTF-8 must be valid UTF-8.  Text marked Latin-1 is read as the
+#' characters it holds.  Unmarked text is in the session's native encoding: in
+#' a UTF-8 session it must be valid UTF-8; in a C or POSIX session, whose
+#' native encoding is ASCII, it must be ASCII (a byte above 0x7F has no
+#' meaning there, so it is refused rather than guessed at); in any other
+#' session it must be valid in that encoding, and is translated to UTF-8.
+#' Text marked as bytes is refused whatever it holds.  Each check is made on
+#' the text's own bytes before it is translated.  Text that fails is an error
+#' of class `localefree_error_invalid_text`, whose message lists the first five
+#' positions that fail and whose `positions` field holds all of them.
 #'
 #' @param x A character vector (any vector with `strict = FALSE`).
 #' @param ... For `lf_sort()`, `na.last` (both modes) and, with

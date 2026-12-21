@@ -28,8 +28,9 @@
 #' A data frame's own `Ops` method compares each column with base R's
 #' operator, so a data frame compared with text still follows the collation.
 #'
-#' In both modes text that is not valid UTF-8, or is marked as bytes, is an
-#' error of class `localefree_error_invalid_text`.
+#' In both modes text is read as the section "What text is" of [lf_sort()]
+#' describes; text that fails is an error of class
+#' `localefree_error_invalid_text`.
 #'
 #' @param e1,e2 Character vectors (any vectors with `strict = FALSE`).
 #' @param ... Nothing: an argument here is an error, so that `strict` is given
@@ -162,8 +163,9 @@ relop_operand <- function(x, name) {
 #' objects, `lf_pmin()` and `lf_pmax()` run base R's own loop with the
 #' comparison made locale-free.  `even` is refused.
 #'
-#' In both modes text that is not valid UTF-8, or is marked as bytes, is an
-#' error of class `localefree_error_invalid_text`.
+#' In both modes text is read as the section "What text is" of [lf_sort()]
+#' describes; text that fails is an error of class
+#' `localefree_error_invalid_text`.
 #'
 #' @param ... Character vectors (any vectors with `strict = FALSE`).  For
 #'   `lf_median()` with `strict = FALSE`, the further arguments of [median()].

@@ -95,8 +95,9 @@ function, so \code{max()} of a date and text still follows the collation.  For
 objects, \code{lf_pmin()} and \code{lf_pmax()} run base R's own loop with the
 comparison made locale-free.  \code{even} is refused.
 
-In both modes text that is not valid UTF-8, or is marked as bytes, is an
-error of class \code{localefree_error_invalid_text}.
+In both modes text is read as the section "What text is" of \code{\link[=lf_sort]{lf_sort()}}
+describes; text that fails is an error of class
+\code{localefree_error_invalid_text}.
 }
 
 \examples{

@@ -91,10 +91,9 @@ its labels, a number its digits, \code{NULL} an empty character vector), and the
 attributes of character input are kept.  \code{lf_fold()} does the same with
 case folding.
 
-In both modes text marked Latin-1, or in the native encoding, is read as the
-characters it holds and returned as UTF-8; text that is not valid UTF-8, or
-is marked as bytes, is an error of class \code{localefree_error_invalid_text}
-(base R also gives an error).
+In both modes text is read as the section "What text is" of \code{\link[=lf_sort]{lf_sort()}}
+describes and returned as UTF-8; text that fails is an error of class
+\code{localefree_error_invalid_text} (base R also gives an error).
 }
 
 \examples{

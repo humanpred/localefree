@@ -1,31 +1,51 @@
 # Text as UTF-8, and its byte order: the core every function of the package
 # shares, in both modes.
 #
-# utf8_text() is the one place that decides what text is: a string marked
-# Latin-1 or in the native encoding is translated to UTF-8 (enc2utf8()), and a
-# string marked as bytes, or whose bytes are not valid UTF-8, is refused,
-# because it has no characters to order or to case.  The byte order is the
-# order vctrs::vec_rank() gives UTF-8 strings, which vctrs documents as the
-# C-locale order (comparing the bytes as unsigned values, so the order of the
-# code points), and the order base R's order(method = "radix") gives them.
+# utf8_text() is the one place that decides what text is (see the section
+# "What text is" of ?lf_sort).  The byte order is the order vctrs::vec_rank()
+# gives UTF-8 strings, which vctrs documents as the C-locale order (comparing
+# the bytes as unsigned values, so the order of the code points), and the
+# order base R's order(method = "radix") gives them.
 
 # `x` (a character vector, or anything as.vector() turns into one) as plain
 # UTF-8 strings, without attributes; an error of class
 # localefree_error_invalid_text when any string is not text.
+#
+# Every string is judged by its own bytes before it is translated: enc2utf8()
+# turns bytes that are not valid in the native encoding into escapes such as
+# "<81>", which are valid UTF-8, so a check after translating alone would
+# pass them.  validUTF8() is TRUE for NA.
 utf8_text <- function(x, arg = "x", call = rlang::caller_env()) {
   x <- as.vector(x, "character")
   encoding <- Encoding(x)
-  bytes <- encoding == "bytes"
-  # Text that is already UTF-8 (marked so, or unmarked in a UTF-8 session) is
-  # judged by its own bytes, before enc2utf8() sees it: an older R may
-  # translate invalid bytes into an escape such as "<e7>", which is valid.
-  # validUTF8() is TRUE for NA.
-  utf8 <- encoding == "UTF-8" | (encoding == "unknown" & isTRUE(l10n_info()[["UTF-8"]]))
-  bad <- bytes | (utf8 & !validUTF8(x))
+  # The common case, all text UTF-8 already, costs one validUTF8() pass.
+  if (isTRUE(l10n_info()[["UTF-8"]]) && all(encoding == "unknown" | encoding == "UTF-8")) {
+    valid <- validUTF8(x)
+    if (!all(valid)) {
+      abort_invalid_text(which(!valid), arg, call)
+    }
+    return(x)
+  }
   out <- x
-  convert <- !bad
-  out[convert] <- enc2utf8(x[convert])
-  bad <- bad | !validUTF8(out)
+  bad <- encoding == "bytes"
+  unmarked <- encoding == "unknown" & !is.na(x)
+  # UTF-8 already: marked so, or unmarked in a UTF-8 session.
+  as_is <- encoding == "UTF-8" | (unmarked & isTRUE(l10n_info()[["UTF-8"]]))
+  bad[as_is] <- !validUTF8(x[as_is])
+  # Latin-1: every byte is a character, so the translation cannot fail.
+  latin1 <- encoding == "latin1"
+  out[latin1] <- enc2utf8(x[latin1])
+  # Unmarked in a session whose native encoding is not UTF-8: in a C or POSIX
+  # session the native encoding is ASCII, so any other byte is refused; in any
+  # other, the text must be valid in it, as iconv() judges it.
+  native <- unmarked & !as_is
+  if (any(native)) {
+    converted <- iconv(x[native], "", "UTF-8")
+    ascii_only <- Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")
+    non_ascii <- if (ascii_only) grepl("[\\x80-\\xff]", x[native], perl = TRUE, useBytes = TRUE) else FALSE
+    bad[native] <- is.na(converted) | non_ascii | !validUTF8(converted)
+    out[native] <- converted
+  }
   if (any(bad)) {
     abort_invalid_text(which(bad), arg, call)
   }
