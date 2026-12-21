@@ -68,3 +68,24 @@ outcome <- function(expr) {
   }
   list(value = value, warnings = warnings, error = NULL)
 }
+
+# A Turkish session locale in which base R's toupper() follows the locale
+# (Windows R keeps its own case tables in every locale), set for LC_CTYPE for
+# the rest of the calling test; the test is skipped where there is none, and
+# fails instead when LOCALEFREE_REQUIRE_TURKISH is "true" (the CI job that
+# installs the locale).
+local_turkish_ctype <- function(env = parent.frame()) {
+  for (locale in turkish_ctype_locales()) {
+    old <- Sys.getlocale("LC_CTYPE")
+    Sys.setlocale("LC_CTYPE", locale)
+    if (identical(toupper("i"), "\u0130")) {
+      withr::defer(Sys.setlocale("LC_CTYPE", old), envir = env)
+      return(invisible(locale))
+    }
+    Sys.setlocale("LC_CTYPE", old)
+  }
+  if (identical(Sys.getenv("LOCALEFREE_REQUIRE_TURKISH"), "true")) {
+    testthat::fail("LOCALEFREE_REQUIRE_TURKISH is true, but no Turkish locale makes toupper(\"i\") the dotted capital I")
+  }
+  testthat::skip("no Turkish session locale in which base R's toupper() follows the locale")
+}

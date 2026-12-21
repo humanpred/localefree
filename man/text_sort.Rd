@@ -84,6 +84,7 @@ text_key(c("b", "a", "b", NA))
 \seealso{
 Other explicit functions:
 \code{\link[=text_lt]{text_lt()}},
-\code{\link[=text_min]{text_min()}}
+\code{\link[=text_min]{text_min()}},
+\code{\link[=text_upper]{text_upper()}}
 }
 \concept{explicit functions}

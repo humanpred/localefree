@@ -40,6 +40,7 @@ text_le(c("a", "b", NA), "b")
 \seealso{
 Other explicit functions:
 \code{\link[=text_min]{text_min()}},
-\code{\link[=text_sort]{text_sort()}}
+\code{\link[=text_sort]{text_sort()}},
+\code{\link[=text_upper]{text_upper()}}
 }
 \concept{explicit functions}

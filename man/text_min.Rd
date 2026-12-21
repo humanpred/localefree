@@ -71,6 +71,7 @@ text_median(c("d", "c", "a", "b"), even = "lower")
 \seealso{
 Other explicit functions:
 \code{\link[=text_lt]{text_lt()}},
-\code{\link[=text_sort]{text_sort()}}
+\code{\link[=text_sort]{text_sort()}},
+\code{\link[=text_upper]{text_upper()}}
 }
 \concept{explicit functions}
