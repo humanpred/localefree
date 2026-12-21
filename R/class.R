@@ -5,8 +5,12 @@
 #' [order()], [rank()], [xtfrm()], `<`, `<=`, `>`, `>=`, [min()], [max()],
 #' [range()], [median()], [pmin()] and [pmax()] (through `<`), and
 #' `dplyr::arrange()` and the other vctrs-based orderings.  The methods call
-#' the explicit functions ([text_sort()], [text_lt()], [text_max()],
-#' [text_median()] and so on), so the class and the functions cannot disagree.
+#' the package's functions in their strict mode ([lf_sort()], [lf_lt()],
+#' [lf_max()], [lf_median()] and so on), so the class and the functions cannot
+#' disagree, and they are strict as those are: `max()` of nothing and
+#' `median()` of an even number of values are errors.  For base R's behavior
+#' on a `localefree` vector, call the function with `strict = FALSE`, as in
+#' `lf_max(x, strict = FALSE)`.
 #' Its text is stored as UTF-8, checked when the vector is made.
 #'
 #' The class is built with vctrs on a character vector, so `is.character()` is
@@ -27,8 +31,8 @@
 #' means the result is a plain character vector (or a factor) whose later
 #' sorting follows the session's collation again; "ignores the class" means
 #' the function does not dispatch on class and follows the session's locale.
-#' For these, use the explicit functions ([text_upper()], [text_sort()] and the
-#' rest) or the replacements ([lf_toupper()] and the rest).
+#' For these, use the package's functions ([lf_toupper()], [lf_sort()] and the
+#' rest).
 #'
 #' `r limits_markdown()`
 #'
@@ -146,7 +150,7 @@ vec_proxy_compare.localefree <- function(x, ...) {
 
 #' @exportS3Method vctrs::vec_proxy_order
 vec_proxy_order.localefree <- function(x, ...) {
-  text_key(localefree_data(x))
+  byte_key(localefree_data(x))
 }
 
 # As base R's as.character() drops every attribute, names included.
@@ -157,12 +161,12 @@ as.character.localefree <- function(x, ...) {
 
 #' @export
 xtfrm.localefree <- function(x) {
-  text_key(localefree_data(x))
+  byte_key(localefree_data(x))
 }
 
 #' @export
 Ops.localefree <- function(e1, e2) {
-  op <- switch(.Generic, `<` = text_lt, `<=` = text_le, `>` = text_gt, `>=` = text_ge, NULL)
+  op <- switch(.Generic, `<` = lf_lt, `<=` = lf_le, `>` = lf_gt, `>=` = lf_ge, NULL)
   if (is.null(op) || missing(e2)) {
     return(NextMethod())
   }
@@ -171,7 +175,7 @@ Ops.localefree <- function(e1, e2) {
 
 #' @export
 Summary.localefree <- function(..., na.rm = FALSE) {
-  fun <- switch(.Generic, min = text_min, max = text_max, range = text_range, NULL)
+  fun <- switch(.Generic, min = lf_min, max = lf_max, range = lf_range, NULL)
   if (is.null(fun)) {
     return(NextMethod())
   }
@@ -187,7 +191,7 @@ Summary.localefree <- function(..., na.rm = FALSE) {
 
 #' @exportS3Method stats::median
 median.localefree <- function(x, na.rm = FALSE, ...) {
-  text_median(x, na.rm = na.rm, ...)
+  lf_median(x, na.rm = na.rm, ...)
 }
 
 # `value` as a localefree vector when any of `inputs` is one.

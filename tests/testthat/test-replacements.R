@@ -7,9 +7,13 @@ test_that("lf_replacements() names each replacement by the base R function it re
       "min", "max", "range", "pmin", "pmax", "median"
     )
   )
-  expect_identical(all$sort, lf_sort)
-  expect_identical(all[["<"]], lf_lt)
-  expect_identical(all$median, lf_median)
+  # Each is an ordinary function of the package, the base-mode form.
+  expect_identical(all$sort, base_sort)
+  expect_identical(all[["<"]], base_lt)
+  expect_identical(all$median, base_median)
+  for (name in names(all)) {
+    expect_identical(environment(all[[name]]), asNamespace("localefree"), info = name)
+  }
   # Every replacement takes the arguments of the function it replaces.
   for (name in setdiff(names(all), c("median", "sort", "range"))) {
     base_fun <- get(name, envir = baseenv())
@@ -22,9 +26,9 @@ test_that("lf_replacements() names each replacement by the base R function it re
 })
 
 test_that("lf_replacements() returns the named subset", {
-  expect_identical(lf_replacements(c("<", "max")), list(`<` = lf_lt, max = lf_max))
+  expect_identical(lf_replacements(c("<", "max")), list(`<` = base_lt, max = base_max))
   expect_identical(lf_replacements(character()), structure(list(), names = character()))
-  expect_identical(lf_replacements("toupper"), list(toupper = lf_toupper))
+  expect_identical(lf_replacements("toupper"), list(toupper = base_toupper))
 })
 
 test_that("lf_replacements() refuses names it does not replace", {

@@ -15,33 +15,37 @@ A named list of functions.  A name that is not one of the
 replaced functions is an error of class \code{localefree_error_argument}.
 }
 \description{
-Returns the locale-free replacements for base R's functions, named by the
-base R function each replaces, so that code evaluated in an environment or
-a data mask built from the list calls them in place of base R's: \code{sort} is
-\code{\link[=lf_sort]{lf_sort()}}, \code{<} is \code{\link[=lf_lt]{lf_lt()}}, \code{toupper} is \code{\link[=lf_toupper]{lf_toupper()}}, and so on.
+Returns the base-mode (\code{strict = FALSE}) forms of the package's functions,
+named by the base R function each replaces, so that code evaluated in an
+environment or a data mask built from the list calls them in place of base
+R's and gets what base R returns, with only the dependence on the locale
+removed: \code{sort} is \code{lf_sort(strict = FALSE)}, \code{<} is
+\code{lf_lt(strict = FALSE)}, \code{toupper} is \code{lf_toupper(strict = FALSE)}, and so
+on.  Each takes exactly the arguments of the base R function it replaces.
 Code that names a function by its namespace (\code{base::sort()}) still reaches
 base R's.
 }
 \details{
-The replacements are \code{\link[=lf_toupper]{lf_toupper()}}, \code{\link[=lf_tolower]{lf_tolower()}}, \code{\link[=lf_casefold]{lf_casefold()}},
-\code{\link[=lf_sort]{lf_sort()}}, \code{\link[=lf_order]{lf_order()}}, \code{\link[=lf_rank]{lf_rank()}}, \code{\link[=lf_xtfrm]{lf_xtfrm()}}, \code{\link[=lf_lt]{lf_lt()}},
-\code{\link[=lf_le]{lf_le()}}, \code{\link[=lf_gt]{lf_gt()}}, \code{\link[=lf_ge]{lf_ge()}}, \code{\link[=lf_min]{lf_min()}}, \code{\link[=lf_max]{lf_max()}}, \code{\link[=lf_range]{lf_range()}},
-\code{\link[=lf_pmin]{lf_pmin()}}, \code{\link[=lf_pmax]{lf_pmax()}} and \code{\link[=lf_median]{lf_median()}}.  Equality (\code{==}, \code{!=}),
-\code{\link[=match]{match()}}, \code{\%in\%}, \code{\link[=unique]{unique()}} and \code{\link[=duplicated]{duplicated()}} do not depend on the
-locale, and are not replaced.
+The replaced functions are \code{toupper}, \code{tolower}, \code{casefold}, \code{sort},
+\code{order}, \code{rank}, \code{xtfrm}, \code{<}, \code{<=}, \code{>}, \code{>=}, \code{min}, \code{max}, \code{range},
+\code{pmin}, \code{pmax} and \code{median}.  Equality (\code{==}, \code{!=}), \code{\link[=match]{match()}}, \code{\%in\%},
+\code{\link[=unique]{unique()}} and \code{\link[=duplicated]{duplicated()}} do not depend on the locale, and are not
+replaced.
 }
 \examples{
 env <- list2env(lf_replacements(), parent = baseenv())
 eval(quote(sort(c("b", "B", "a"))), env)
 eval(quote(toupper("i")), env)
+eval(quote(max("5", c(10, 9))), env)
 
 names(lf_replacements())
 lf_replacements(c("<", "max"))
 }
 \seealso{
-Other base replacements:
+Other locale-free functions:
 \code{\link[=lf_lt]{lf_lt()}},
+\code{\link[=lf_min]{lf_min()}},
 \code{\link[=lf_sort]{lf_sort()}},
 \code{\link[=lf_toupper]{lf_toupper()}}
 }
-\concept{base replacements}
+\concept{locale-free functions}

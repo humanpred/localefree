@@ -112,7 +112,7 @@ find_locale_calls <- function(path = ".", excuses = NULL) {
   excused <- flags_excused(found, excuses)
   stale <- stale_excuses(found, excuses)
   out <- rbind(found[!excused, , drop = FALSE], stale)
-  out <- out[text_order(out$file, out$line, out$call), , drop = FALSE]
+  out <- out[lf_order(out$file, out$line, out$call), , drop = FALSE]
   row.names(out) <- NULL
   out
 }
@@ -219,7 +219,7 @@ scan_targets <- function(path) {
   if (length(path) == 1L && dir.exists(path)) {
     package <- file.exists(file.path(path, "DESCRIPTION")) && dir.exists(file.path(path, "R"))
     dir <- if (package) file.path(path, "R") else path
-    names <- text_sort(list.files(dir, pattern = "[.][Rr]$"))
+    names <- lf_sort(list.files(dir, pattern = "[.][Rr]$"))
     if (length(names) == 0L) {
       lf_abort(sprintf("There are no R files in `%s`.", dir), class = "no_files", path = dir)
     }
@@ -324,7 +324,7 @@ called_site_reported <- function(i, calls, pd, rules) {
 # Whether `locale` (a string from the source, or NA) names a locale that
 # stringi does not read as its default.
 named_locale <- function(locale) {
-  !is.na(locale) && !(text_lower(locale) %in% c("", "root", "und"))
+  !is.na(locale) && !(lf_tolower(locale) %in% c("", "root", "und"))
 }
 
 # A rule's function passed as a value (`lapply(x, toupper)`), not a member, not

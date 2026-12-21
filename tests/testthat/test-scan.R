@@ -21,7 +21,7 @@ test_that("the case functions are found however they are called, and not in comm
     "  d <- chartr('abc', 'ABC', x)",
     "  e <- vapply(x, toupper, character(1))",
     "  g <- do.call('tolower', list(x))",
-    "  h <- text_upper(x)",
+    "  h <- lf_toupper(x)",
     "  k <- x$toupper",
     "  # toupper(x) in a comment",
     "  l <- 'tolower(x)'",
@@ -187,7 +187,7 @@ test_that("find_locale_calls() takes a package, a directory or files", {
 })
 
 test_that("a clean file, an empty file and a file of comments give no rows", {
-  root <- scan_fixture("f <- function(x) text_upper(x)")
+  root <- scan_fixture("f <- function(x) lf_toupper(x)")
   writeLines(character(), file.path(root, "empty.R"))
   writeLines("# toupper(x)", file.path(root, "comment.R"))
   found <- find_locale_calls(root)
@@ -227,7 +227,7 @@ test_that("locale_excuse() recycles its arguments into rows", {
 })
 
 test_that("expect_locale_free() passes on clean code and fails listing what it found", {
-  clean <- scan_fixture("f <- function(x) text_sort(x)")
+  clean <- scan_fixture("f <- function(x) lf_sort(x)")
   expect_success(expect_locale_free(clean))
   dirty <- scan_fixture(c("f <- function(x) toupper(x)", "g <- function(x) sort(x)"))
   expect_failure(expect_locale_free(dirty), "2 locale-dependent calls or stale excuses found", fixed = TRUE)

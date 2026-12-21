@@ -19,7 +19,8 @@ lf_warn <- function(message, class, ...) {
   )
 }
 
-# A flag argument (`decreasing`, `na.rm`): TRUE or FALSE, or an error naming it.
+# A flag argument (`decreasing`, `na.rm`, `strict`): TRUE or FALSE, or an error
+# naming it.
 check_flag <- function(x, arg, call = rlang::caller_env()) {
   if (!is.logical(x) || length(x) != 1L || is.na(x)) {
     lf_abort(
@@ -44,4 +45,53 @@ check_na_last <- function(x, keep = FALSE, call = rlang::caller_env()) {
     )
   }
   invisible(x)
+}
+
+# One of `choices`, the first when `x` is the whole vector of them (the
+# default), or an error naming the argument and the choices.
+check_choice <- function(x, choices, arg, call = rlang::caller_env()) {
+  if (identical(x, choices)) {
+    return(choices[1L])
+  }
+  if (!is.character(x) || length(x) != 1L || is.na(x) || !(x %in% choices)) {
+    lf_abort(
+      sprintf("`%s` must be one of %s.", arg, paste0('"', choices, '"', collapse = ", ")),
+      class = "argument",
+      argument = arg,
+      call = call
+    )
+  }
+  x
+}
+
+# An error for arguments that only the other mode takes.
+abort_mode_arguments <- function(args, strict, call = rlang::caller_env()) {
+  lf_abort(
+    c(
+      sprintf(
+        "%s %s only with `strict = %s`.",
+        paste0("`", args, "`", collapse = ", "), if (length(args) == 1L) "is taken" else "are taken",
+        if (strict) "FALSE" else "TRUE"
+      ),
+      i = if (strict) {
+        "With `strict = TRUE` (the default) a function takes the arguments its help page lists for that mode."
+      } else {
+        "With `strict = FALSE` a function takes the arguments of the base R function it replaces."
+      }
+    ),
+    class = "argument",
+    argument = args,
+    call = call
+  )
+}
+
+# The names of the arguments in `dots` (from list(...)) that are not
+# `allowed`; an unnamed argument is "..".
+unexpected_dots <- function(dots, allowed) {
+  names <- names(dots)
+  if (is.null(names)) {
+    names <- rep("", length(dots))
+  }
+  names[!nzchar(names)] <- ".."
+  unique(names[!(names %in% allowed)])
 }

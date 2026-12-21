@@ -30,8 +30,12 @@ compares by its UTF-8 bytes wherever R dispatches on its class: \code{\link[=sor
 \code{\link[=order]{order()}}, \code{\link[=rank]{rank()}}, \code{\link[=xtfrm]{xtfrm()}}, \code{<}, \code{<=}, \code{>}, \code{>=}, \code{\link[=min]{min()}}, \code{\link[=max]{max()}},
 \code{\link[=range]{range()}}, \code{\link[=median]{median()}}, \code{\link[=pmin]{pmin()}} and \code{\link[=pmax]{pmax()}} (through \code{<}), and
 \code{dplyr::arrange()} and the other vctrs-based orderings.  The methods call
-the explicit functions (\code{\link[=text_sort]{text_sort()}}, \code{\link[=text_lt]{text_lt()}}, \code{\link[=text_max]{text_max()}},
-\code{\link[=text_median]{text_median()}} and so on), so the class and the functions cannot disagree.
+the package's functions in their strict mode (\code{\link[=lf_sort]{lf_sort()}}, \code{\link[=lf_lt]{lf_lt()}},
+\code{\link[=lf_max]{lf_max()}}, \code{\link[=lf_median]{lf_median()}} and so on), so the class and the functions cannot
+disagree, and they are strict as those are: \code{max()} of nothing and
+\code{median()} of an even number of values are errors.  For base R's behavior
+on a \code{localefree} vector, call the function with \code{strict = FALSE}, as in
+\code{lf_max(x, strict = FALSE)}.
 Its text is stored as UTF-8, checked when the vector is made.
 }
 \details{
@@ -54,8 +58,8 @@ class does.  "keeps the byte order" means the result follows the byte order
 means the result is a plain character vector (or a factor) whose later
 sorting follows the session's collation again; "ignores the class" means
 the function does not dispatch on class and follows the session's locale.
-For these, use the explicit functions (\code{\link[=text_upper]{text_upper()}}, \code{\link[=text_sort]{text_sort()}} and the
-rest) or the replacements (\code{\link[=lf_toupper]{lf_toupper()}} and the rest).\tabular{llll}{
+For these, use the package's functions (\code{\link[=lf_toupper]{lf_toupper()}}, \code{\link[=lf_sort]{lf_sort()}} and the
+rest).\tabular{llll}{
    Call \tab Result \tab Still \code{localefree} \tab Note \cr
    \code{sort(x)} \tab keeps the byte order \tab yes \tab  \cr
    \code{order(x)} \tab keeps the byte order \tab  \tab  \cr
@@ -65,7 +69,7 @@ rest) or the replacements (\code{\link[=lf_toupper]{lf_toupper()}} and the rest)
    \code{"a" > x} \tab keeps the byte order \tab  \tab  \cr
    \code{min(x)} \tab keeps the byte order \tab yes \tab also \code{max()}; no value at all is an error \cr
    \code{range(x)} \tab keeps the byte order \tab yes \tab  \cr
-   \code{median(x)} \tab keeps the byte order \tab yes \tab an even number of values is an error, see \code{text_median()} \cr
+   \code{median(x)} \tab keeps the byte order \tab yes \tab an even number of values is an error, see \code{lf_median()} \cr
    \code{pmin(x, "a")} \tab keeps the byte order \tab yes \tab base R's loop for objects compares with \code{<} \cr
    \code{pmax("a", x)} \tab keeps the byte order \tab no \tab the result has the attributes of the first argument \cr
    \code{factor(x)} \tab keeps the byte order \tab  \tab a factor whose levels are in byte order \cr
@@ -95,10 +99,10 @@ rest) or the replacements (\code{\link[=lf_toupper]{lf_toupper()}} and the rest)
    \code{sapply(x, identity)} \tab drops the class \tab no \tab also \code{vapply()} and \code{lapply()} \cr
    \code{names(stats::setNames(seq_along(x), x))} \tab drops the class \tab no \tab  \cr
    \code{rbind(data.frame(k = "z"), data.frame(k = x))$k} \tab drops the class \tab no \tab the column takes the type of the first data frame \cr
-   \code{toupper(x)} \tab ignores the class \tab yes \tab also \code{tolower()} and \code{casefold()}: case follows the session's locale; use \code{text_upper()} \cr
-   \code{sort.int(x)} \tab ignores the class \tab no \tab use \code{sort()} or \code{text_sort()} \cr
-   \code{sort.list(x)} \tab ignores the class \tab  \tab use \code{order()} or \code{text_order()} \cr
-   \code{is.unsorted(x)} \tab ignores the class \tab  \tab use \code{is.unsorted(text_key(x))} \cr
+   \code{toupper(x)} \tab ignores the class \tab yes \tab also \code{tolower()} and \code{casefold()}: case follows the session's locale; use \code{lf_toupper()} \cr
+   \code{sort.int(x)} \tab ignores the class \tab no \tab use \code{sort()} or \code{lf_sort()} \cr
+   \code{sort.list(x)} \tab ignores the class \tab  \tab use \code{order()} or \code{lf_order()} \cr
+   \code{is.unsorted(x)} \tab ignores the class \tab  \tab use \code{is.unsorted(lf_xtfrm(x))} \cr
    \code{merge(data.frame(k = x, v = seq_along(x)), data.frame(k = c("a", "B"), w = 1:2))$k} \tab ignores the class \tab yes \tab \code{merge()} orders its rows with \code{sort.list()}; order them afterwards \cr
    \code{grepl("A", x, ignore.case = TRUE)} \tab ignores the class \tab  \tab also \code{sub()} and \code{gsub()}: matching without case follows the session's locale \cr
 }

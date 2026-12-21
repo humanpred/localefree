@@ -1,0 +1,336 @@
+#' Sort, order and rank text by its bytes
+#'
+#' Sort, order and rank text by its UTF-8 bytes, which is the order of its
+#' Unicode code points and the same on every machine and in every locale:
+#' `"B"` before `"a"`, `"10"` before `"9"`, and a letter with an accent after
+#' `"z"`.  Base R's [sort()], [order()], [rank()] and [xtfrm()] put text in the
+#' order of the session's collation instead, which differs between Windows,
+#' Linux, macOS and a C locale.  Ties keep their original order (the sort is
+#' stable), also when `decreasing` is `TRUE`.
+#'
+#' @section Strict mode (`strict = TRUE`, the default):
+#' The functions take text (a character vector or a [localefree()] vector) and
+#' refuse anything else with an error of class `localefree_error_type`; a bad
+#' argument is an error of class `localefree_error_argument`.
+#'
+#' * `lf_sort()` returns `x` sorted, with its names and its class; it takes
+#'   `na.last` (by name, default `NA`: missing values removed).  `partial`,
+#'   `method` and `index.return` are refused.
+#' * `lf_order()` takes one or more keys: text by its bytes, and a number, a
+#'   logical value, a date or a factor's codes as base R orders them (none of
+#'   which depends on the locale).  `decreasing` may give one value for each
+#'   key.  `method` is refused.
+#' * `lf_rank()` returns the ranks, as [rank()] does; `na.last` also takes
+#'   `"keep"`.
+#' * `lf_xtfrm()` returns the integer key [xtfrm()] returns for text: the
+#'   minimum rank of each string, `NA` for `NA`.
+#'
+#' @section Base mode (`strict = FALSE`):
+#' The functions return what base R's function returns, for every input and
+#' with every argument of base R's function (`partial`, `method`,
+#' `index.return` and the rest), except that text is put in the order of its
+#' bytes, as base R does with the collation `"C"`.  Numbers, logical values,
+#' dates, factors and every object with its own `sort()`, `xtfrm()` or
+#' comparison methods take base R's own path at once; a character vector with
+#' a class that has none of these methods is ordered as text.  The differences
+#' from base R that remain: `method` does not change the order of text;
+#' `partial` sorting of text sorts it fully (which puts the elements at those
+#' positions in their place, as `partial` promises, and may place the others
+#' differently from base R); and text that is not valid UTF-8, or is marked as
+#' bytes, is an error of class `localefree_error_invalid_text`.
+#' [lf_replacements()] returns these forms under base R's names.
+#'
+#' In both modes text marked Latin-1, or in the native encoding, is read as
+#' the characters it holds, and text that is not valid UTF-8, or is marked as
+#' bytes, is refused with an error of class `localefree_error_invalid_text`.
+#'
+#' @param x A character vector (any vector with `strict = FALSE`).
+#' @param ... For `lf_sort()`, `na.last` (both modes) and, with
+#'   `strict = FALSE`, the other arguments of [sort()].  For `lf_order()`, the
+#'   keys, of one length, the first ordering first.
+#' @param decreasing Whether to put the largest first.
+#' @param na.last Where missing values go: `TRUE` last, `FALSE` first, `NA`
+#'   removed; for `lf_rank()` also `"keep"`.
+#' @param method For `lf_order()` with `strict = FALSE` only, as for [order()].
+#' @param ties.method How tied strings are ranked, as for [rank()].
+#' @param strict `TRUE` (the default) for the strict mode, `FALSE` for base R's
+#'   behavior.  Give it by name.
+#' @returns As described for each mode.  `strict` that is not `TRUE` or `FALSE`
+#'   is an error of class `localefree_error_argument`, as is an argument that
+#'   only the other mode takes.
+#' @family locale-free functions
+#' @export
+#' @examples
+#' x <- c("b", "B", "a", "10", "9", "\u00e9", "z", NA)
+#' lf_sort(x)
+#' lf_sort(x, decreasing = TRUE, na.last = TRUE)
+#' lf_order(c("b", "a", "b"), c(2, 1, 1))
+#' lf_rank(c("b", "a", "b"))
+#' lf_xtfrm(c("b", "a", "b", NA))
+#'
+#' # Base R's behavior, for any input.
+#' lf_sort(c(10, 9, 100), strict = FALSE)
+#' lf_sort(c(b = "b", a = "a"), index.return = TRUE, strict = FALSE)
+lf_sort <- function(x, decreasing = FALSE, ..., strict = TRUE) {
+  check_flag(strict, "strict")
+  if (strict) {
+    dots <- list(...)
+    other <- unexpected_dots(dots, "na.last")
+    if (length(other) > 0L) {
+      abort_mode_arguments(other, strict = TRUE)
+    }
+    na.last <- if ("na.last" %in% names(dots)) dots$na.last else NA
+    if (!is_text(x)) {
+      abort_not_text(x, "x")
+    }
+    check_flag(decreasing, "decreasing")
+    check_na_last(na.last)
+    key <- byte_key(x)
+    if (length(key) == 0L) {
+      return(x[0L])
+    }
+    return(x[order(key, decreasing = decreasing, na.last = na.last, method = "radix")])
+  }
+  if (!is.logical(decreasing) || length(decreasing) != 1L) {
+    return(sort(x, decreasing = decreasing, ...))
+  }
+  if (is.object(x)) {
+    if (has_method(x, "sort")) {
+      return(sort(x, decreasing = decreasing, ...))
+    }
+    return(sort_object(x, decreasing = decreasing, ...))
+  }
+  if (!is.character(x)) {
+    return(sort(x, decreasing = decreasing, ...))
+  }
+  sort_text(x, decreasing = decreasing, ...)
+}
+
+# base R's sort.default() for an object, with order() made locale-free.
+sort_object <- function(x, decreasing = FALSE, na.last = NA, ...) {
+  x[lf_order(x, na.last = na.last, decreasing = decreasing, strict = FALSE)]
+}
+
+# base R's sort.int() for a character vector, step for step, with the
+# comparison of strings replaced by their integer key in byte order.  Base R
+# sorts text by "shell" unless asked for "radix" ("auto" and "quick" become
+# "shell" for text); both give the byte order of the key.  The key is not
+# handed to sort.int() itself, because sort.int() treats a number otherwise
+# than text (a fast path that returns before `na.last` is read, and a
+# different method).
+sort_text <- function(x, partial = NULL, na.last = NA, decreasing = FALSE,
+                      method = c("auto", "shell", "quick", "radix"), index.return = FALSE) {
+  decreasing <- as.logical(decreasing)
+  method <- match.arg(method)
+  key <- byte_key(x)
+  if (method == "radix") {
+    if (!is.null(partial)) {
+      lf_abort("'partial' sorting not supported by radix method", class = "base_argument")
+    }
+    if (index.return && is.na(na.last)) {
+      present <- !is.na(key)
+      x <- x[present]
+      key <- key[present]
+      na.last <- TRUE
+    }
+    o <- order(key, na.last = na.last, decreasing = decreasing, method = "radix")
+    y <- x[o]
+    return(if (index.return) list(x = y, ix = o) else y)
+  }
+  ina <- is.na(key)
+  has.na <- any(ina)
+  if (has.na) {
+    nas <- x[ina]
+    x <- x[!ina]
+    key <- key[!ina]
+  }
+  if (index.return && !is.na(na.last)) {
+    lf_abort("'index.return' only for 'na.last = NA'", class = "base_argument")
+  }
+  if (!is.null(partial)) {
+    if (index.return || decreasing) {
+      lf_abort("unsupported options for partial sorting", class = "base_argument")
+    }
+    if (!all(is.finite(partial))) {
+      lf_abort("non-finite 'partial'", class = "base_argument")
+    }
+    if (has.na && !is.na(na.last)) {
+      partial <- if (na.last) {
+        partial[partial <= length(x)]
+      } else {
+        k <- sum(ina)
+        partial[partial > k] - k
+      }
+    }
+    y <- partial_sort_text(x, key, partial)
+  } else if (index.return || !is.null(names(x))) {
+    o <- sort.list(key, decreasing = decreasing, method = "shell")
+    y <- if (index.return) list(x = x[o], ix = o) else x[o]
+  } else {
+    y <- x[order(key, decreasing = decreasing, method = "shell")]
+  }
+  if (!is.na(na.last) && has.na) {
+    y <- if (!na.last) c(nas, y) else c(y, nas)
+  }
+  y
+}
+
+# base R's partial sort of text: up to ten positions are checked to be within
+# the text (as psort() checks them) and the text is then fully sorted, which
+# puts every position in its place; no position leaves the text as it is.
+partial_sort_text <- function(x, key, partial) {
+  if (length(partial) == 0L) {
+    return(x)
+  }
+  if (length(partial) <= 10L) {
+    positions <- as.integer(sort(partial, method = "radix"))
+    outside <- positions[positions < 1L | positions > length(x)]
+    if (length(outside) > 0L) {
+      lf_abort(sprintf("'partial' index %d outside bounds", outside[1L]), class = "base_argument")
+    }
+  }
+  x[order(key, method = "radix")]
+}
+
+#' @rdname lf_sort
+#' @export
+lf_order <- function(..., na.last = TRUE, decreasing = FALSE, method = c("auto", "shell", "radix"), strict = TRUE) {
+  check_flag(strict, "strict")
+  if (strict) {
+    if (!missing(method)) {
+      abort_mode_arguments("method", strict = TRUE)
+    }
+    return(order_strict(list(...), na.last, decreasing))
+  }
+  order_base(list(...), na.last, decreasing, method)
+}
+
+order_strict <- function(keys, na.last, decreasing, call = rlang::caller_env()) {
+  if (length(keys) == 0L) {
+    lf_abort("`lf_order()` needs at least one key.", class = "argument", argument = "...", call = call)
+  }
+  if (!is.logical(decreasing) || anyNA(decreasing) || !(length(decreasing) %in% c(1L, length(keys)))) {
+    lf_abort(
+      "`decreasing` must be TRUE or FALSE, or one of them for each key.",
+      class = "argument",
+      argument = "decreasing",
+      call = call
+    )
+  }
+  check_na_last(na.last, call = call)
+  keys <- lapply(seq_along(keys), order_key, keys = keys, call = call)
+  lengths <- lengths(keys)
+  if (any(lengths != lengths[1L])) {
+    lf_abort(
+      sprintf("The keys must have the same length, not %s.", paste(lengths, collapse = ", ")),
+      class = "length",
+      argument = "...",
+      call = call
+    )
+  }
+  if (lengths[1L] == 0L) {
+    return(integer())
+  }
+  do.call(order, c(keys, list(decreasing = decreasing, na.last = na.last, method = "radix")))
+}
+
+# Key `i` of `keys` as the strict lf_order() orders it: text as its byte key, a
+# factor as its codes, a number, a logical value or a date as its value.
+order_key <- function(i, keys, call) {
+  key <- keys[[i]]
+  if (is_text(key)) {
+    return(byte_key(key, arg = "...", call = call))
+  }
+  if (is.factor(key)) {
+    return(as.integer(key))
+  }
+  value <- unclass(key)
+  if (is.atomic(value) && (is.numeric(value) || is.logical(value))) {
+    return(as.vector(value))
+  }
+  lf_abort(
+    sprintf("Key %d must be a character, numeric, logical, date or factor vector, not %s.", i, describe_type(key)),
+    class = "type",
+    argument = "...",
+    call = call
+  )
+}
+
+# base R's order(), with every text key replaced by its integer key in byte
+# order and objects by their lf_xtfrm() key, as base R replaces them by xtfrm().
+order_base <- function(z, na.last, decreasing, method) {
+  method <- match.arg(method, c("auto", "shell", "radix"))
+  if (any(vapply(z, is.object, logical(1L)))) {
+    z <- lapply(z, object_order_key)
+    return(order_base(z, na.last, decreasing, method))
+  }
+  text <- vapply(z, is.character, logical(1L))
+  if (any(text)) {
+    z[text] <- lapply(z[text], byte_key)
+    # base R's choice for a set of keys that holds text.
+    if (method == "auto") {
+      method <- "shell"
+    }
+    if (length(z) == 1L) {
+      # base R's order() returns at once for one numeric key that is already
+      # sorted, before it reads `na.last`; it never does for text.  A constant
+      # second key keeps the integer key off that path without changing the
+      # order.
+      z <- c(z, list(integer(length(z[[1L]]))))
+      if (method == "radix") {
+        decreasing <- c(rep_len(as.logical(decreasing), 1L), FALSE)
+      }
+    }
+  }
+  do.call(order, c(z, list(na.last = na.last, decreasing = decreasing, method = method)))
+}
+
+# A key of order() as base R's order() makes one of an object.
+object_order_key <- function(x) {
+  if (is.object(x)) as.vector(lf_xtfrm(x, strict = FALSE)) else x
+}
+
+#' @rdname lf_sort
+#' @export
+lf_rank <- function(x, na.last = TRUE, ties.method = c("average", "first", "last", "random", "max", "min"),
+                    strict = TRUE) {
+  check_flag(strict, "strict")
+  if (strict) {
+    if (!is_text(x)) {
+      abort_not_text(x, "x")
+    }
+    check_na_last(na.last, keep = TRUE)
+    ties.method <- check_choice(ties.method, ties_methods, "ties.method")
+    return(rank(named_key(x), na.last = na.last, ties.method = ties.method))
+  }
+  if (is.character(x) && !has_method(x, comparison_generics)) {
+    x <- named_key(x)
+  }
+  rank(x, na.last = na.last, ties.method = ties.method)
+}
+
+ties_methods <- c("average", "first", "last", "random", "max", "min")
+
+# The byte key of the text `x`, with the names of `x`.
+named_key <- function(x, call = rlang::caller_env()) {
+  key <- byte_key(x, call = call)
+  names(key) <- names(x)
+  key
+}
+
+#' @rdname lf_sort
+#' @export
+lf_xtfrm <- function(x, strict = TRUE) {
+  check_flag(strict, "strict")
+  if (strict && !is_text(x)) {
+    abort_not_text(x, "x")
+  }
+  if (strict || (is.character(x) && !has_method(x, c("xtfrm", comparison_generics)))) {
+    return(as.vector(rank(byte_key(x), ties.method = "min", na.last = "keep")))
+  }
+  xtfrm(x)
+}
+
+# The generics whose methods decide how base R compares the elements of an
+# object: rank() and xtfrm() compare them with `>` and `==`.
+comparison_generics <- c("Ops", ">", "==")

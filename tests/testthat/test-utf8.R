@@ -47,5 +47,8 @@ test_that("byte_rank() is a dense rank, NA kept", {
 test_that("describe_type() names a type or a class", {
   expect_identical(describe_type(NULL), "NULL")
   expect_identical(describe_type(1), "a double vector")
+  expect_identical(describe_type(1L), "an integer vector")
+  expect_identical(describe_type(list(1)), "a list")
+  expect_identical(describe_type(as.raw(1)), "a raw vector")
   expect_identical(describe_type(factor("a")), "an object of class <factor>")
 })

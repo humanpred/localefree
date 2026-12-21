@@ -10,19 +10,19 @@ Turkish locale \code{toupper("i")} is the dotted capital I, U+0130), and
 \code{\link[=sort]{sort()}}, \code{\link[=order]{order()}}, \code{\link[=rank]{rank()}}, \code{<}, \code{\link[=min]{min()}}, \code{\link[=max]{max()}}, \code{\link[=pmin]{pmin()}}, \code{\link[=pmax]{pmax()}} and
 \code{\link[=median]{median()}} put text in the order of the session's collation, so the same
 code gives different results on different machines.  This package gives
-the same result everywhere, in four layers:
+the same result everywhere:
 }
 \details{
-\enumerate{
-\item Explicit functions on character vectors: \code{\link[=text_sort]{text_sort()}}, \code{\link[=text_order]{text_order()}},
-\code{\link[=text_rank]{text_rank()}}, \code{\link[=text_key]{text_key()}}, \code{\link[=text_lt]{text_lt()}} and its siblings, \code{\link[=text_min]{text_min()}}
-and its siblings, and the case functions \code{\link[=text_upper]{text_upper()}}, \code{\link[=text_lower]{text_lower()}}
-and \code{\link[=text_fold]{text_fold()}}.
-\item Replacements for base R's functions that return what base R returns for
-every input type, with only the dependence on the locale removed:
-\code{\link[=lf_toupper]{lf_toupper()}}, \code{\link[=lf_sort]{lf_sort()}}, \code{\link[=lf_lt]{lf_lt()}}, \code{\link[=lf_max]{lf_max()}}, \code{\link[=lf_median]{lf_median()}} and
-the rest, collected by \code{\link[=lf_replacements]{lf_replacements()}} for binding into an
-evaluation environment.
+\itemize{
+\item One family of functions named after base R's, \code{\link[=lf_sort]{lf_sort()}}, \code{\link[=lf_order]{lf_order()}},
+\code{\link[=lf_rank]{lf_rank()}}, \code{\link[=lf_xtfrm]{lf_xtfrm()}}, \code{\link[=lf_lt]{lf_lt()}} and its siblings, \code{\link[=lf_min]{lf_min()}} and its
+siblings (\code{\link[=lf_max]{lf_max()}}, \code{\link[=lf_range]{lf_range()}}, \code{\link[=lf_pmin]{lf_pmin()}}, \code{\link[=lf_pmax]{lf_pmax()}},
+\code{\link[=lf_median]{lf_median()}}), \code{\link[=lf_toupper]{lf_toupper()}}, \code{\link[=lf_tolower]{lf_tolower()}}, \code{\link[=lf_casefold]{lf_casefold()}}, and the
+case folding \code{\link[=lf_fold]{lf_fold()}}.  Each is strict by default (text only, classed
+errors, no silent \code{NA}); with \code{strict = FALSE} it returns what base R's
+function returns for every input, with only the dependence on the locale
+removed.  \code{\link[=lf_replacements]{lf_replacements()}} collects those forms under base R's names,
+for binding into an evaluation environment.
 \item A character vector class, \code{\link[=localefree]{localefree()}}, whose sorting and comparison
 follow the bytes wherever R dispatches on class, with the places it
 cannot reach listed in \code{\link[=localefree_limits]{localefree_limits()}}.

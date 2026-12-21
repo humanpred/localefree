@@ -39,7 +39,7 @@ localefree_limits <- function() {
     limit_row("range(x)", "keeps the byte order", TRUE),
     limit_row(
       "median(x)", "keeps the byte order", TRUE,
-      note = "an even number of values is an error, see `text_median()`"
+      note = "an even number of values is an error, see `lf_median()`"
     ),
     limit_row('pmin(x, "a")', "keeps the byte order", TRUE, note = "base R's loop for objects compares with `<`"),
     limit_row(
@@ -84,11 +84,11 @@ localefree_limits <- function() {
     ),
     limit_row(
       "toupper(x)", "ignores the class", TRUE,
-      note = "also `tolower()` and `casefold()`: case follows the session's locale; use `text_upper()`"
+      note = "also `tolower()` and `casefold()`: case follows the session's locale; use `lf_toupper()`"
     ),
-    limit_row("sort.int(x)", "ignores the class", FALSE, note = "use `sort()` or `text_sort()`"),
-    limit_row("sort.list(x)", "ignores the class", NA, note = "use `order()` or `text_order()`"),
-    limit_row("is.unsorted(x)", "ignores the class", NA, note = "use `is.unsorted(text_key(x))`"),
+    limit_row("sort.int(x)", "ignores the class", FALSE, note = "use `sort()` or `lf_sort()`"),
+    limit_row("sort.list(x)", "ignores the class", NA, note = "use `order()` or `lf_order()`"),
+    limit_row("is.unsorted(x)", "ignores the class", NA, note = "use `is.unsorted(lf_xtfrm(x))`"),
     limit_row(
       'merge(data.frame(k = x, v = seq_along(x)), data.frame(k = c("a", "B"), w = 1:2))$k',
       "ignores the class", TRUE,
