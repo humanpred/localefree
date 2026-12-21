@@ -18,7 +18,7 @@ test_that("localefree() refuses what is not text", {
   expect_error(localefree(1), class = "localefree_error_type")
   expect_error(localefree(factor("a")), class = "localefree_error_type")
   expect_error(localefree(NULL), class = "localefree_error_type")
-  expect_error(localefree(NA), class = "localefree_error_type")
+  expect_error(localefree(NA_integer_), class = "localefree_error_type")
   expect_error(localefree(invalid_utf8()), class = "localefree_error_invalid_text")
   expect_error(localefree(bytes_marked()), class = "localefree_error_invalid_text")
 })

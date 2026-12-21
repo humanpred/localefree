@@ -49,7 +49,7 @@ test_that("lf_sort() refuses what is not text and bad arguments", {
   expect_error(lf_sort(1), class = "localefree_error_type")
   expect_error(lf_sort(NULL), class = "localefree_error_type")
   expect_error(lf_sort(list("a")), class = "localefree_error_type")
-  expect_error(lf_sort(NA), class = "localefree_error_type")
+  expect_error(lf_sort(NA_integer_), class = "localefree_error_type")
   expect_error(lf_sort("a", decreasing = NA), class = "localefree_error_argument")
   expect_error(lf_sort("a", decreasing = c(TRUE, FALSE)), class = "localefree_error_argument")
   expect_error(lf_sort("a", na.last = "keep"), class = "localefree_error_argument")

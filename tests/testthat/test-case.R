@@ -112,7 +112,7 @@ test_that("Latin-1 text is read as text; bytes and invalid UTF-8 are refused", {
 
 test_that("anything but text or a factor is refused", {
   expect_error(lf_toupper(1), class = "localefree_error_type")
-  expect_error(lf_tolower(NA), class = "localefree_error_type")
+  expect_error(lf_tolower(NA_integer_), class = "localefree_error_type")
   expect_error(lf_fold(NULL), class = "localefree_error_type")
   expect_error(lf_toupper(list("a")), class = "localefree_error_type")
   expect_error(lf_toupper(data.frame(x = "a")), class = "localefree_error_type")
