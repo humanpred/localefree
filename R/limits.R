@@ -21,8 +21,13 @@
 #' @returns A data frame with one row per call: `call` (the code, with `x` a
 #'   `localefree` vector), `result` (one of the four above), `class_kept`
 #'   (whether a text result is still a `localefree` vector; `NA` when the
-#'   result is not text), `needs` (a package the call needs, `NA` for none)
-#'   and `note`.
+#'   result is not text), `needs` (a package the call needs, `NA` for none),
+#'   `note`, and two columns for the tests: `input`, the code of the
+#'   `localefree` vector `x` the row is measured on where the usual one,
+#'   `localefree(c("b", "B", "a"))`, cannot tell the byte order from the
+#'   session's, and `bytes`, the code of what the byte order gives, which the
+#'   result must equal ("keeps the byte order") or must not ("ignores the
+#'   class"); `NA` where not needed.
 #' @family localefree class
 #' @export
 #' @examples
@@ -61,8 +66,14 @@ localefree_limits <- function() {
     limit_row("names(split(seq_along(x), x))", "keeps the byte order", FALSE),
     limit_row('data.frame(k = x)[order(data.frame(k = x)$k), "k"]', "keeps the byte order", TRUE),
     limit_row("vctrs::vec_sort(x)", "keeps the byte order", TRUE),
-    limit_row("dplyr::arrange(data.frame(k = x), k)$k", "keeps the byte order", TRUE, needs = "dplyr"),
-    limit_row("dplyr::arrange(data.frame(k = x), dplyr::desc(k))$k", "keeps the byte order", TRUE, needs = "dplyr"),
+    limit_row(
+      "dplyr::arrange(data.frame(k = x), k)$k", "keeps the byte order", TRUE,
+      needs = "dplyr", bytes = "lf_sort(x)", note = "`dplyr::arrange()` orders plain text in the C locale too"
+    ),
+    limit_row(
+      "dplyr::arrange(data.frame(k = x), dplyr::desc(k))$k", "keeps the byte order", TRUE,
+      needs = "dplyr", bytes = "lf_sort(x, decreasing = TRUE)"
+    ),
     limit_row("unique(x)", "no locale involved", TRUE),
     limit_row("x[2:3]", "no locale involved", TRUE, note = "also `rep()`, `rev()`, `head()`"),
     limit_row('c(x, "z")', "no locale involved", TRUE),
@@ -120,13 +131,19 @@ localefree_limits <- function() {
       note = "also `tolower()` and `casefold()`: case follows the session's locale; use `lf_toupper()`"
     ),
     limit_row(
-      "stringr::str_sort(x)", "ignores the class", TRUE,
+      "stringr::str_sort(x)", "ignores the class", TRUE, bytes = "lf_sort(x)",
       needs = "stringr", note = "ICU's \"en\" order, the function's own locale; also `stringr::str_order()`"
     ),
-    limit_row('stringi::stri_sort(x, locale = "en")', "ignores the class", FALSE, note = "ICU's \"en\" order"),
+    limit_row(
+      'stringi::stri_sort(x, locale = "en")', "ignores the class", FALSE,
+      bytes = "lf_sort(x)", note = "ICU's \"en\" order"
+    ),
     limit_row("sort.int(x)", "ignores the class", FALSE, note = "use `sort()` or `lf_sort()`"),
     limit_row("sort.list(x)", "ignores the class", NA, note = "use `order()` or `lf_order()`"),
-    limit_row("is.unsorted(x)", "ignores the class", NA, note = "use `is.unsorted(lf_xtfrm(x))`"),
+    limit_row(
+      "is.unsorted(x)", "ignores the class", NA,
+      input = 'localefree(c("a", "B"))', bytes = "TRUE", note = "use `is.unsorted(lf_xtfrm(x))`"
+    ),
     limit_row(
       'merge(data.frame(k = x, v = seq_along(x)), data.frame(k = c("a", "B"), w = 1:2))$k',
       "ignores the class", TRUE,
@@ -146,8 +163,11 @@ set_keeps_class <- function() {
   getRversion() >= "4.2.0"
 }
 
-limit_row <- function(call, result, class_kept, needs = NA_character_, note = "") {
-  data.frame(call = call, result = result, class_kept = class_kept, needs = needs, note = note)
+limit_row <- function(call, result, class_kept, needs = NA_character_, note = "", input = NA_character_,
+                      bytes = NA_character_) {
+  data.frame(
+    call = call, result = result, class_kept = class_kept, needs = needs, note = note, input = input, bytes = bytes
+  )
 }
 
 # localefree_limits() as a markdown table, for the help page of localefree().

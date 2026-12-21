@@ -10,8 +10,13 @@ localefree_limits()
 A data frame with one row per call: \code{call} (the code, with \code{x} a
 \code{localefree} vector), \code{result} (one of the four above), \code{class_kept}
 (whether a text result is still a \code{localefree} vector; \code{NA} when the
-result is not text), \code{needs} (a package the call needs, \code{NA} for none)
-and \code{note}.
+result is not text), \code{needs} (a package the call needs, \code{NA} for none),
+\code{note}, and two columns for the tests: \code{input}, the code of the
+\code{localefree} vector \code{x} the row is measured on where the usual one,
+\code{localefree(c("b", "B", "a"))}, cannot tell the byte order from the
+session's, and \code{bytes}, the code of what the byte order gives, which the
+result must equal ("keeps the byte order") or must not ("ignores the
+class"); \code{NA} where not needed.
 }
 \description{
 The measured behavior of a \code{\link[=localefree]{localefree()}} vector \code{x} in common calls, as a

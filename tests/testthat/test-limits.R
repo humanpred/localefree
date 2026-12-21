@@ -25,14 +25,22 @@ limits_eval <- function(call, x) {
   eval(parse(text = call, keep.source = FALSE)[[1L]], list(x = x), globalenv())
 }
 
+# The rows whose claim the input of this test cannot tell apart from the
+# opposite claim, and the test that proves them instead.
+limits_proven_elsewhere <- c(
+  "toupper(x)" = "the case rows of localefree_limits() follow a Turkish session locale",
+  'grepl("A", x, ignore.case = TRUE)' = "the case rows of localefree_limits() follow a Turkish session locale"
+)
+
 test_that("every row of localefree_limits() is what the class does", {
   collation <- differing_collation()
   skip_if(is.null(collation), "no collation here orders text otherwise than by bytes")
   limits <- localefree_limits()
-  x <- limits_x()
-  plain <- vctrs::vec_data(x)
+  undecided <- character()
   for (i in seq_len(nrow(limits))) {
     row <- limits[i, ]
+    x <- if (is.na(row$input)) limits_x() else limits_eval(row$input, NULL)
+    plain <- vctrs::vec_data(x)
     # rlang::is_installed(), not requireNamespace(): R 4.1's check reads the
     # argument of requireNamespace() as a package the tests depend on.
     if (!is.na(row$needs) && !rlang::is_installed(row$needs)) {
@@ -47,12 +55,23 @@ test_that("every row of localefree_limits() is what the class does", {
     } else {
       expect_identical(limits_value(got), on_plain_session, info = info)
     }
+    decided <- FALSE
     if (row$result %in% c("keeps the byte order", "ignores the class") && !identical(on_plain_c, on_plain_session)) {
       # The call orders text: its result tells the byte order from the session's.
       expect_identical(
         identical(limits_value(got), on_plain_c), row$result == "keeps the byte order",
         info = info
       )
+      decided <- TRUE
+    }
+    if (!is.na(row$bytes)) {
+      bytes <- limits_value(limits_eval(row$bytes, x))
+      expect_identical(identical(limits_value(got), bytes), row$result == "keeps the byte order", info = info)
+      decided <- TRUE
+    }
+    if (row$result %in% c("keeps the byte order", "ignores the class") && !decided &&
+      !(row$call %in% names(limits_proven_elsewhere))) {
+      undecided <- c(undecided, row$call)
     }
     if (is.na(row$class_kept)) {
       expect_false(is.character(got) && !is.factor(got), info = info)
@@ -61,6 +80,9 @@ test_that("every row of localefree_limits() is what the class does", {
       expect_identical(is_localefree(got), row$class_kept, info = info)
     }
   }
+  # Every row that claims an order is told apart from the opposite claim here,
+  # or by the test named in limits_proven_elsewhere.
+  expect_identical(undecided, character())
 })
 
 test_that("each kind of result in localefree_limits() is shown by at least one call that orders text", {

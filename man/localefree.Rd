@@ -106,7 +106,7 @@ rest).\tabular{llll}{
    \code{names(split(seq_along(x), x))} \tab keeps the byte order \tab no \tab  \cr
    \code{data.frame(k = x)[order(data.frame(k = x)$k), "k"]} \tab keeps the byte order \tab yes \tab  \cr
    \code{vctrs::vec_sort(x)} \tab keeps the byte order \tab yes \tab  \cr
-   \code{dplyr::arrange(data.frame(k = x), k)$k} \tab keeps the byte order \tab yes \tab  \cr
+   \code{dplyr::arrange(data.frame(k = x), k)$k} \tab keeps the byte order \tab yes \tab \code{dplyr::arrange()} orders plain text in the C locale too \cr
    \code{dplyr::arrange(data.frame(k = x), dplyr::desc(k))$k} \tab keeps the byte order \tab yes \tab  \cr
    \code{unique(x)} \tab no locale involved \tab yes \tab  \cr
    \code{x[2:3]} \tab no locale involved \tab yes \tab also \code{rep()}, \code{rev()}, \code{head()} \cr
