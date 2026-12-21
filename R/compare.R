@@ -19,9 +19,12 @@
 #' compared by its bytes, as base R compares it with the collation `"C"`.  As
 #' in base R, a number, a logical, complex or raw value on the other side of
 #' text is turned into text first (`lf_lt(10, "9", strict = FALSE)` is `TRUE`,
-#' as `10 < "9"` is).  Numbers, factors, dates, lists and every object with its
-#' own `Ops` or operator method take base R's own path at once; a character
-#' vector with a class that has no such method is compared as text.
+#' as `10 < "9"` is), and so is a list, element by element as
+#' [as.character()] turns it.  Numbers, factors, dates and every object with
+#' its own `Ops` or operator method take base R's own path at once; a
+#' character vector with a class that has no such method is compared as text.
+#' A data frame's own `Ops` method compares each column with base R's
+#' operator, so a data frame compared with text still follows the collation.
 #'
 #' In both modes text that is not valid UTF-8, or is marked as bytes, is an
 #' error of class `localefree_error_invalid_text`.
@@ -86,10 +89,11 @@ relop <- function(op, name, e1, e2, strict, call = rlang::caller_env()) {
   op(ranked$ranks[[1L]], ranked$ranks[[2L]])
 }
 
-# Whether `x` is a plain atomic operand of a comparison: no method of its own
-# for it.
+# Whether `x` is a plain operand of a comparison with text: an atomic vector
+# or a list (whose elements base R turns into text as as.character() does),
+# with no method of its own for it.
 relop_operand <- function(x, name) {
-  !is.null(x) && is.atomic(x) && typeof(x) %in% relop_types && !has_method(x, c("Ops", name))
+  !is.null(x) && (typeof(x) %in% relop_types || is.list(x)) && !has_method(x, c("Ops", name))
 }
 
 #' The smallest, largest, middle and range of text by its bytes
@@ -125,12 +129,16 @@ relop_operand <- function(x, name) {
 #' text, base R turns the others into text: `lf_min()` and `lf_max()` reduce
 #' each argument that is not text to its own extreme first and turn that into
 #' text (a logical value through its integer, so `TRUE` is `"1"`), and
-#' `lf_pmin()` and `lf_pmax()` turn every element into text.  Everything else
-#' takes base R's own path at once: numbers, logical values, dates, factors,
-#' and every object with its own methods for the function (`Summary` or the
-#' function; `median()` for `lf_median()`).  For objects, `lf_pmin()` and
-#' `lf_pmax()` run base R's own loop with the comparison made locale-free.
-#' `even` is refused.
+#' `lf_pmin()` and `lf_pmax()` turn every element into text.  As in base R,
+#' `min()`, `max()` and `range()` dispatch on their first argument only and
+#' read the others by their type (a factor as its codes, a date as its
+#' number).  Everything else takes base R's own path at once: numbers, logical
+#' values, dates, factors, and every object with its own methods for the
+#' function (`Summary` or the function; `median()` for `lf_median()`); the
+#' `Summary` method of a date or a date-time hands text on to base R's internal
+#' function, so `max()` of a date and text still follows the collation.  For
+#' objects, `lf_pmin()` and `lf_pmax()` run base R's own loop with the
+#' comparison made locale-free.  `even` is refused.
 #'
 #' In both modes text that is not valid UTF-8, or is marked as bytes, is an
 #' error of class `localefree_error_invalid_text`.
@@ -202,7 +210,7 @@ lf_range <- function(..., na.rm = FALSE, finite = FALSE, strict = TRUE) {
   # `finite` reaches base R only when it was given: the range() methods of
   # objects that are not numbers take it for data.
   given <- if (missing(finite)) list() else list(finite = finite)
-  if (!all(vapply(args, summary_operand, logical(1L), name = "range"))) {
+  if (length(args) > 0L && has_method(args[[1L]], c("Summary", "range"))) {
     return(do.call(range, c(args, list(na.rm = na.rm), given)))
   }
   # base R's range.default(), with min() and max() made locale-free.
@@ -361,13 +369,21 @@ abort_empty <- function(fn, call = rlang::caller_env()) {
 # The atomic types base R's min(), max(), pmin() and pmax() take with text.
 summary_types <- c("logical", "integer", "double", "character")
 
-# Whether `x` is a plain argument of min(), max(), range(), pmin() or pmax().
+# Whether `x` is a plain argument of pmin() or pmax().
 summary_operand <- function(x, name) {
   is.null(x) || (is.atomic(x) && typeof(x) %in% summary_types && !has_method(x, c("Summary", name)))
 }
 
+# Whether min() or max() of `args` is base R's internal one with text among
+# the arguments.  base R dispatches these on the first argument only, and its
+# internal function reads every other argument by its type, its class aside (a
+# factor as its codes, a date as its number).
 summary_on_text <- function(args, name) {
-  all(vapply(args, summary_operand, logical(1L), name = name)) && any(vapply(args, is.character, logical(1L)))
+  if (length(args) == 0L || has_method(args[[1L]], c("Summary", name))) {
+    return(FALSE)
+  }
+  types <- vapply(args, typeof, character(1L))
+  all(types %in% c(summary_types, "NULL")) && any(types == "character")
 }
 
 # `na.rm` as one TRUE or FALSE, or NULL when base R should judge it.
@@ -400,6 +416,7 @@ base_extreme <- function(args, na.rm, last) {
 base_extreme_text <- function(i, args, na.rm, last) {
   value <- args[[i]]
   if (!is.character(value)) {
+    value <- unclass(value)
     if (is.logical(value)) {
       value <- as.integer(value)
     }

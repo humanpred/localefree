@@ -47,9 +47,12 @@ What base R's operator returns, for every input, except that text is
 compared by its bytes, as base R compares it with the collation \code{"C"}.  As
 in base R, a number, a logical, complex or raw value on the other side of
 text is turned into text first (\code{lf_lt(10, "9", strict = FALSE)} is \code{TRUE},
-as \code{10 < "9"} is).  Numbers, factors, dates, lists and every object with its
-own \code{Ops} or operator method take base R's own path at once; a character
-vector with a class that has no such method is compared as text.
+as \code{10 < "9"} is), and so is a list, element by element as
+\code{\link[=as.character]{as.character()}} turns it.  Numbers, factors, dates and every object with
+its own \code{Ops} or operator method take base R's own path at once; a
+character vector with a class that has no such method is compared as text.
+A data frame's own \code{Ops} method compares each column with base R's
+operator, so a data frame compared with text still follows the collation.
 
 In both modes text that is not valid UTF-8, or is marked as bytes, is an
 error of class \code{localefree_error_invalid_text}.

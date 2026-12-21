@@ -82,12 +82,16 @@ bytes, as base R orders it with the collation \code{"C"}.  When an argument is
 text, base R turns the others into text: \code{lf_min()} and \code{lf_max()} reduce
 each argument that is not text to its own extreme first and turn that into
 text (a logical value through its integer, so \code{TRUE} is \code{"1"}), and
-\code{lf_pmin()} and \code{lf_pmax()} turn every element into text.  Everything else
-takes base R's own path at once: numbers, logical values, dates, factors,
-and every object with its own methods for the function (\code{Summary} or the
-function; \code{median()} for \code{lf_median()}).  For objects, \code{lf_pmin()} and
-\code{lf_pmax()} run base R's own loop with the comparison made locale-free.
-\code{even} is refused.
+\code{lf_pmin()} and \code{lf_pmax()} turn every element into text.  As in base R,
+\code{min()}, \code{max()} and \code{range()} dispatch on their first argument only and
+read the others by their type (a factor as its codes, a date as its
+number).  Everything else takes base R's own path at once: numbers, logical
+values, dates, factors, and every object with its own methods for the
+function (\code{Summary} or the function; \code{median()} for \code{lf_median()}); the
+\code{Summary} method of a date or a date-time hands text on to base R's internal
+function, so \code{max()} of a date and text still follows the collation.  For
+objects, \code{lf_pmin()} and \code{lf_pmax()} run base R's own loop with the
+comparison made locale-free.  \code{even} is refused.
 
 In both modes text that is not valid UTF-8, or is marked as bytes, is an
 error of class \code{localefree_error_invalid_text}.
