@@ -320,7 +320,7 @@ text_parallel <- function(fun, args, na.rm, call = rlang::caller_env()) {
     lf_abort("At least one argument is needed.", class = "argument", argument = "...", call = call)
   }
   names <- text_args(args, call)
-  ranked <- joint_ranks(args, names, call = call)
+  ranked <- joint_ranks(args, names, levels = TRUE, call = call)
   ranks <- do.call(fun, c(ranked$ranks, list(na.rm = na.rm)))
   like_inputs(text_from_ranks(ranks, ranked$levels), args[1L])
 }
@@ -447,7 +447,7 @@ base_parallel <- function(fun, replace, elts, na.rm) {
     if (!any(text) || !all(vapply(elts, summary_operand, logical(1L), name = "pmax"))) {
       return(do.call(fun, c(elts, list(na.rm = na.rm))))
     }
-    ranked <- joint_ranks(elts, paste0("..", seq_along(elts)))
+    ranked <- joint_ranks(elts, paste0("..", seq_along(elts)), levels = TRUE)
     ranks <- do.call(fun, c(ranked$ranks, list(na.rm = na.rm)))
     return(text_from_ranks(ranks, ranked$levels))
   }

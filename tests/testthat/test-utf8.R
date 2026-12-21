@@ -38,9 +38,12 @@ test_that("the byte order is the order of the code points, the same under every 
   expect_false(is.unsorted(points))
 })
 
-test_that("byte_rank() is a dense rank, NA kept", {
+test_that("byte_rank() is a dense rank, NA kept, and byte_levels() maps it back", {
   text <- c("b", "a", NA, "b", "c")
-  expect_identical(byte_rank(text, byte_levels(text)), c(2L, 1L, NA, 2L, 3L))
+  expect_identical(byte_rank(text), c(2L, 1L, NA, 2L, 3L))
+  expect_identical(byte_levels(text), c("a", "b", "c"))
+  expect_identical(byte_rank(character()), integer())
+  expect_identical(byte_levels(character()), character())
   expect_identical(byte_levels(c(NA_character_, NA_character_)), character())
 })
 
