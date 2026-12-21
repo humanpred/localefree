@@ -171,6 +171,7 @@ scan_rules <- function() {
   collate <- "orders text by the session's collation"
   stringi_case <- "changes case by stringi's default locale, which follows the session's, unless `locale` names one"
   stringi_collate <- "collates by stringi's default locale, which follows the session's, unless `locale` names one"
+  levels <- "sorts the levels of text by the session's collation unless `levels` is given"
   rbind(
     scan_rule("toupper", "base", "always", case),
     scan_rule("tolower", "base", "always", case),
@@ -181,8 +182,8 @@ scan_rules <- function() {
     scan_rule("sort.list", "base", "radix", paste(collate, 'unless `method = "radix"`')),
     scan_rule("rank", "base", "always", paste(collate, "(it has no byte-order method)")),
     scan_rule("xtfrm", "base", "always", paste(collate, "(it has no byte-order method)")),
-    scan_rule("factor", "base", "levels", "sorts the levels of text by the session's collation unless `levels` is given"),
-    scan_rule("ordered", "base", "levels", "sorts the levels of text by the session's collation unless `levels` is given"),
+    scan_rule("factor", "base", "levels", levels),
+    scan_rule("ordered", "base", "levels", levels),
     scan_rule("as.factor", "base", "always", "sorts the levels of text by the session's collation"),
     scan_rule("as.ordered", "base", "always", "sorts the levels of text by the session's collation"),
     scan_rule("stri_trans_toupper", "stringi", "locale", stringi_case),
@@ -352,7 +353,8 @@ do_call_sites <- function(pd, rules) {
   calls <- pd[pd$token == "SYMBOL_FUNCTION_CALL" & pd$text == "do.call", , drop = FALSE]
   targets <- vapply(calls$id, do_call_target, character(1L), pd = pd)
   # A target written as a symbol that may be passed is already reported as passed.
-  keep <- targets %in% rules$name & !(targets %in% setdiff(rules$name, scan_not_passed) & !do_call_is_string(calls$id, pd))
+  passed <- targets %in% setdiff(rules$name, scan_not_passed) & !do_call_is_string(calls$id, pd)
+  keep <- targets %in% rules$name & !passed
   calls <- calls[keep, , drop = FALSE]
   targets <- targets[keep]
   rule <- rules[match(targets, rules$name), , drop = FALSE]
@@ -537,11 +539,16 @@ check_excuses <- function(excuses) {
 }
 
 flags_excused <- function(found, excuses) {
-  paste(found$file, found$fn, found$call, sep = "\r") %in% paste(excuses$file, excuses$fn, excuses$call, sep = "\r")
+  site_key(found) %in% site_key(excuses)
+}
+
+# One string for the file, function and call of each row; "\r" is in no name.
+site_key <- function(rows) {
+  paste(rows$file, rows$fn, rows$call, sep = "\r")
 }
 
 stale_excuses <- function(found, excuses) {
-  used <- paste(excuses$file, excuses$fn, excuses$call, sep = "\r") %in% paste(found$file, found$fn, found$call, sep = "\r")
+  used <- site_key(excuses) %in% site_key(found)
   stale <- excuses[!used, , drop = FALSE]
   data.frame(
     file = stale$file,

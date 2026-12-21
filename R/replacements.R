@@ -51,7 +51,10 @@ lf_replacements <- function(names = NULL) {
     return(all)
   }
   if (!is.character(names) || anyNA(names) || anyDuplicated(names) > 0L) {
-    lf_abort("`names` must be NULL or names of base R functions, without repeats or missing values.", class = "argument")
+    lf_abort(
+      "`names` must be NULL or names of base R functions, without repeats or missing values.",
+      class = "argument"
+    )
   }
   unknown <- setdiff(names, names(all))
   if (length(unknown) > 0L) {

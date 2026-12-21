@@ -26,7 +26,10 @@ test_that("anything else is turned into text first, as base R does", {
 
 test_that("beyond ASCII the mapping is Unicode's full one, the same in every locale", {
   expect_identical(lf_toupper(c("\u00e9", "\u00df", "i")), c("\u00c9", "SS", "I"))
-  expect_identical(lf_tolower(c("\u00c9", "\u0130", "\u03a3\u0391\u03a3")), c("\u00e9", "i\u0307", "\u03c3\u03b1\u03c2"))
+  expect_identical(
+    lf_tolower(c("\u00c9", "\u0130", "\u03a3\u0391\u03a3")),
+    c("\u00e9", "i\u0307", "\u03c3\u03b1\u03c2")
+  )
   for (locale in c("tr_TR", "az_AZ", "lt_LT")) {
     local_stringi_locale(locale)
     expect_identical(stringi::stri_trans_toupper("i") == "\u0130", locale != "lt_LT", info = locale)

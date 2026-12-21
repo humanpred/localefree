@@ -98,7 +98,10 @@ case_map <- function(x, f, call = rlang::caller_env()) {
     return(out)
   }
   if (!is_text(x)) {
-    abort_not_text(x, "x", call = call, extra = c(i = "A factor's levels are mapped; a number or a logical value has no case."))
+    abort_not_text(
+      x, "x",
+      call = call, extra = c(i = "A factor's levels are mapped; a number or a logical value has no case.")
+    )
   }
   out <- case_map_text(x, f, call)
   attributes(out) <- attributes(x)

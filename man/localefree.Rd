@@ -59,24 +59,24 @@ rest) or the replacements (\code{\link[=lf_toupper]{lf_toupper()}} and the rest)
    Call \tab Result \tab Still \code{localefree} \tab Note \cr
    \code{sort(x)} \tab keeps the byte order \tab yes \tab  \cr
    \code{order(x)} \tab keeps the byte order \tab  \tab  \cr
-   \code{rank(x)} \tab keeps the byte order \tab  \tab base R's rank() compares an object with its \code{>} method \cr
+   \code{rank(x)} \tab keeps the byte order \tab  \tab base R's \code{rank()} compares an object with its \code{>} method \cr
    \code{xtfrm(x)} \tab keeps the byte order \tab  \tab  \cr
    \code{x < "a"} \tab keeps the byte order \tab  \tab also \code{<=}, \code{>}, \code{>=}; the other side must be text \cr
    \code{"a" > x} \tab keeps the byte order \tab  \tab  \cr
-   \code{min(x)} \tab keeps the byte order \tab yes \tab also max(); no value at all is an error \cr
+   \code{min(x)} \tab keeps the byte order \tab yes \tab also \code{max()}; no value at all is an error \cr
    \code{range(x)} \tab keeps the byte order \tab yes \tab  \cr
-   \code{median(x)} \tab keeps the byte order \tab yes \tab an even number of values is an error, see text_median() \cr
-   \code{pmin(x, "a")} \tab keeps the byte order \tab yes \tab base R's loop for objects compares with \code{<} and \code{>} \cr
+   \code{median(x)} \tab keeps the byte order \tab yes \tab an even number of values is an error, see \code{text_median()} \cr
+   \code{pmin(x, "a")} \tab keeps the byte order \tab yes \tab base R's loop for objects compares with \code{<} \cr
    \code{pmax("a", x)} \tab keeps the byte order \tab no \tab the result has the attributes of the first argument \cr
    \code{factor(x)} \tab keeps the byte order \tab  \tab a factor whose levels are in byte order \cr
-   \code{names(table(x))} \tab keeps the byte order \tab no \tab the levels of the factor table() makes \cr
+   \code{names(table(x))} \tab keeps the byte order \tab no \tab the levels of the factor \code{table()} makes \cr
    \code{names(split(seq_along(x), x))} \tab keeps the byte order \tab no \tab  \cr
    \code{data.frame(k = x)[order(data.frame(k = x)$k), "k"]} \tab keeps the byte order \tab yes \tab  \cr
    \code{vctrs::vec_sort(x)} \tab keeps the byte order \tab yes \tab  \cr
    \code{dplyr::arrange(data.frame(k = x), k)$k} \tab keeps the byte order \tab yes \tab  \cr
    \code{dplyr::arrange(data.frame(k = x), dplyr::desc(k))$k} \tab keeps the byte order \tab yes \tab  \cr
    \code{unique(x)} \tab no locale involved \tab yes \tab  \cr
-   \code{x[2:3]} \tab no locale involved \tab yes \tab also rep(), rev(), head() \cr
+   \code{x[2:3]} \tab no locale involved \tab yes \tab also \code{rep()}, \code{rev()}, \code{head()} \cr
    \code{c(x, "z")} \tab no locale involved \tab yes \tab  \cr
    \code{vctrs::vec_c("z", x)} \tab no locale involved \tab yes \tab  \cr
    \code{rbind(data.frame(k = x), data.frame(k = "z"))$k} \tab no locale involved \tab yes \tab  \cr
@@ -84,23 +84,23 @@ rest) or the replacements (\code{\link[=lf_toupper]{lf_toupper()}} and the rest)
    \code{dplyr::bind_rows(data.frame(k = "z"), data.frame(k = x))$k} \tab no locale involved \tab yes \tab  \cr
    \code{match("a", x)} \tab no locale involved \tab  \tab also \code{\%in\%} \cr
    \code{chartr("a", "A", x)} \tab no locale involved \tab yes \tab  \cr
-   \code{c("z", x)} \tab drops the class \tab no \tab c() dispatches on its first argument; write c(x, "z") \cr
-   \code{paste0(x, "!")} \tab drops the class \tab no \tab also paste() \cr
+   \code{c("z", x)} \tab drops the class \tab no \tab \code{c()} dispatches on its first argument; write \code{c(x, "z")} \cr
+   \code{paste0(x, "!")} \tab drops the class \tab no \tab also \code{paste()} \cr
    \code{sprintf("\%s", x)} \tab drops the class \tab no \tab  \cr
    \code{format(x)} \tab drops the class \tab no \tab  \cr
    \code{as.character(x)} \tab drops the class \tab no \tab  \cr
-   \code{ifelse(c(TRUE, FALSE, TRUE), x, "z")} \tab drops the class \tab no \tab dplyr::if_else() keeps it \cr
+   \code{ifelse(c(TRUE, FALSE, TRUE), x, "z")} \tab drops the class \tab no \tab \code{dplyr::if_else()} keeps it \cr
    \code{unlist(list(x))} \tab drops the class \tab no \tab  \cr
    \code{strsplit(x, "")[[1L]]} \tab drops the class \tab no \tab  \cr
-   \code{sapply(x, identity)} \tab drops the class \tab no \tab also vapply() and lapply() \cr
+   \code{sapply(x, identity)} \tab drops the class \tab no \tab also \code{vapply()} and \code{lapply()} \cr
    \code{names(stats::setNames(seq_along(x), x))} \tab drops the class \tab no \tab  \cr
    \code{rbind(data.frame(k = "z"), data.frame(k = x))$k} \tab drops the class \tab no \tab the column takes the type of the first data frame \cr
-   \code{toupper(x)} \tab ignores the class \tab yes \tab also tolower() and casefold(): case follows the session's locale; use text_upper() \cr
-   \code{sort.int(x)} \tab ignores the class \tab no \tab use sort() or text_sort() \cr
-   \code{sort.list(x)} \tab ignores the class \tab  \tab use order() or text_order() \cr
-   \code{is.unsorted(x)} \tab ignores the class \tab  \tab use is.unsorted(text_key(x)) \cr
-   \code{merge(data.frame(k = x, v = seq_along(x)), data.frame(k = c("a", "B"), w = 1:2))$k} \tab ignores the class \tab yes \tab merge() orders its rows with sort.list(); order them afterwards \cr
-   \code{grepl("A", x, ignore.case = TRUE)} \tab ignores the class \tab  \tab also sub() and gsub(): matching without case follows the session's locale \cr
+   \code{toupper(x)} \tab ignores the class \tab yes \tab also \code{tolower()} and \code{casefold()}: case follows the session's locale; use \code{text_upper()} \cr
+   \code{sort.int(x)} \tab ignores the class \tab no \tab use \code{sort()} or \code{text_sort()} \cr
+   \code{sort.list(x)} \tab ignores the class \tab  \tab use \code{order()} or \code{text_order()} \cr
+   \code{is.unsorted(x)} \tab ignores the class \tab  \tab use \code{is.unsorted(text_key(x))} \cr
+   \code{merge(data.frame(k = x, v = seq_along(x)), data.frame(k = c("a", "B"), w = 1:2))$k} \tab ignores the class \tab yes \tab \code{merge()} orders its rows with \code{sort.list()}; order them afterwards \cr
+   \code{grepl("A", x, ignore.case = TRUE)} \tab ignores the class \tab  \tab also \code{sub()} and \code{gsub()}: matching without case follows the session's locale \cr
 }
 }
 

@@ -63,7 +63,10 @@ test_that("every row of localefree_limits() is what the class does", {
 
 test_that("each kind of result in localefree_limits() is shown by at least one call that orders text", {
   limits <- localefree_limits()
-  expect_setequal(unique(limits$result), c("keeps the byte order", "no locale involved", "drops the class", "ignores the class"))
+  expect_setequal(
+    unique(limits$result),
+    c("keeps the byte order", "no locale involved", "drops the class", "ignores the class")
+  )
   expect_false(anyDuplicated(limits$call) > 0L)
   expect_true(all(limits$needs[!is.na(limits$needs)] %in% "dplyr"))
 })

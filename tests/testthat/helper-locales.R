@@ -85,7 +85,9 @@ local_turkish_ctype <- function(env = parent.frame()) {
     Sys.setlocale("LC_CTYPE", old)
   }
   if (identical(Sys.getenv("LOCALEFREE_REQUIRE_TURKISH"), "true")) {
-    testthat::fail("LOCALEFREE_REQUIRE_TURKISH is true, but no Turkish locale makes toupper(\"i\") the dotted capital I")
+    testthat::fail(
+      "LOCALEFREE_REQUIRE_TURKISH is true, but no Turkish locale makes toupper(\"i\") the dotted capital I"
+    )
   }
   testthat::skip("no Turkish session locale in which base R's toupper() follows the locale")
 }

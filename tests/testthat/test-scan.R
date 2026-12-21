@@ -120,6 +120,20 @@ test_that("factor() is found without levels, and stringi and vctrs orderings wit
   )
 })
 
+test_that("names at the top level and do.call() without a readable target", {
+  root <- scan_fixture(c(
+    "\"toupper\"",
+    "toupper",
+    "do.call()",
+    "do.call(get_fun(), list(x))",
+    "do.call(rank)"
+  ))
+  found <- find_locale_calls(root)
+  expect_identical(found$line, c(1L, 2L, 5L))
+  expect_identical(found$call, c("toupper", "toupper", "rank"))
+  expect_identical(found$fn, c("", "", ""))
+})
+
 test_that("the function holding a call is named by its top-level assignment", {
   root <- scan_fixture(c(
     "outer <- function(x) {",

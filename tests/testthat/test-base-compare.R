@@ -75,6 +75,8 @@ test_that("lf_min(), lf_max() and lf_range() return what base R returns under th
   expect_like_base(max(as.raw(1), "a"))
   expect_like_base(max(list("a")))
   expect_like_base(max(c(3, 1)))
+  expect_like_base(min(c(3, 1)))
+  expect_like_base(min("a", na.rm = NA))
   expect_like_base(max(factor("a")))
   expect_like_base(max(factor(c("a", "b"), ordered = TRUE)))
   expect_like_base(min(structure(c("b", "B"), class = "foo")))

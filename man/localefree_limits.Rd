@@ -14,7 +14,7 @@ result is not text), \code{needs} (a package the call needs, \code{NA} for none)
 and \code{note}.
 }
 \description{
-The measured behaviour of a \code{\link[=localefree]{localefree()}} vector \code{x} in common calls, as a
+The measured behavior of a \code{\link[=localefree]{localefree()}} vector \code{x} in common calls, as a
 data frame.  The help page of \code{\link[=localefree]{localefree()}} shows the same table, and the
 package's tests evaluate every row against the class, so the table and the
 class cannot disagree.
