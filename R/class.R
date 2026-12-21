@@ -175,7 +175,14 @@ Summary.localefree <- function(..., na.rm = FALSE) {
   if (is.null(fun)) {
     return(NextMethod())
   }
-  fun(..., na.rm = na.rm)
+  args <- list(...)
+  # range() passes its `finite` here; for text, as in range.default(), it
+  # means dropping missing values.
+  if (.Generic == "range" && "finite" %in% names(args)) {
+    na.rm <- na.rm || isTRUE(args$finite)
+    args$finite <- NULL
+  }
+  do.call(fun, c(args, list(na.rm = na.rm)))
 }
 
 #' @exportS3Method stats::median

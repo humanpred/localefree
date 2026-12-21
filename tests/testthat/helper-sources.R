@@ -40,7 +40,7 @@ localefree_excuses <- function() {
     locale_excuse("R/base-order.R", "lf_sort", "sort", paste("base R's sort() for", not_text)),
     locale_excuse("R/base-order.R", "sort_text", "sort.int", "the integer key of the text in byte order"),
     locale_excuse("R/base-order.R", "lf_order", "order", paste("integer keys of text in byte order, and", not_text)),
-    locale_excuse("R/base-order.R", "lf_rank", "rank", paste("the integer key of the text in byte order, or", not_text)),
+    locale_excuse("R/base-order.R", "lf_rank", "rank", paste("the integer key of text in byte order, or", not_text)),
     locale_excuse("R/base-order.R", "lf_xtfrm", c("rank", "xtfrm"), paste("the integer key of text, or", not_text)),
     locale_excuse("R/order.R", "text_order", "order", "integer keys and numbers, by the radix method"),
     locale_excuse("R/order.R", "text_rank", "rank", "the integer key of the text in byte order"),

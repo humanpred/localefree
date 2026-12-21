@@ -133,3 +133,28 @@ test_that("the comparison proxy and the order proxy give the byte order", {
   expect_identical(vctrs::vec_proxy_order(x), c(2L, 1L, 4L, 3L))
   expect_identical(vctrs::vec_rank(x), c(2L, 1L, 4L, 3L))
 })
+
+test_that("the explicit functions and the replacements keep the class and its byte order", {
+  x <- localefree(c(p = "i", q = "B", r = "a"))
+  expect_identical(text_sort(x), localefree(c(q = "B", r = "a", p = "i")))
+  expect_identical(text_upper(x), localefree(c(p = "I", q = "B", r = "A")))
+  expect_identical(text_pmax(x, "b"), localefree(c(p = "i", q = "b", r = "b")))
+  expect_identical(text_median(x), localefree("a"))
+  expect_identical(text_range(x, na.rm = TRUE), localefree(c("B", "i")))
+  expect_identical(range(c(x, NA), finite = TRUE), localefree(c("B", "i")))
+  expect_identical(range(c(x, NA)), localefree(c(NA_character_, NA_character_)))
+  expect_identical(lf_toupper(x), localefree(c(p = "I", q = "B", r = "A")))
+  for (collation in available_collations()) {
+    withr::with_collate(collation, {
+      expect_identical(lf_sort(x), sort(x), info = collation)
+      expect_identical(lf_order(x), order(x), info = collation)
+      expect_identical(lf_rank(x), rank(x), info = collation)
+      expect_identical(lf_xtfrm(x), xtfrm(x), info = collation)
+      expect_identical(lf_lt(x, "b"), x < "b", info = collation)
+      expect_identical(lf_max(x), max(x), info = collation)
+      expect_identical(lf_range(x), range(x), info = collation)
+      expect_identical(lf_median(x), median(x), info = collation)
+      expect_identical(lf_pmin(x, "b"), pmin(x, "b"), info = collation)
+    })
+  }
+})
