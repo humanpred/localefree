@@ -21,10 +21,11 @@ lf_rank(
   x,
   na.last = TRUE,
   ties.method = c("average", "first", "last", "random", "max", "min"),
+  ...,
   strict = TRUE
 )
 
-lf_xtfrm(x, strict = TRUE)
+lf_xtfrm(x, ..., strict = TRUE)
 }
 \arguments{
 \item{x}{A character vector (any vector with \code{strict = FALSE}).}
@@ -33,10 +34,18 @@ lf_xtfrm(x, strict = TRUE)
 
 \item{...}{For \code{lf_sort()}, \code{na.last} (both modes) and, with
 \code{strict = FALSE}, the other arguments of \code{\link[=sort]{sort()}}.  For \code{lf_order()}, the
-keys, of one length, the first ordering first.}
+keys, of one length, the first ordering first.  For \code{lf_rank()} and
+\code{lf_xtfrm()}, nothing: an argument here is an error, so that \code{strict} is
+given only by its full name.}
 
 \item{strict}{\code{TRUE} (the default) for the strict mode, \code{FALSE} for base R's
-behavior.  Give it by name.}
+behavior.  It comes after \code{...} in every function, so it is given only by
+its full name.  A stray positional argument is never a change of mode: it
+is an error, but in \code{lf_order()}, where it is one more key, and in
+\code{lf_sort()}, where it is \code{na.last} as in base R.  With \code{strict = FALSE}
+the result is identical to base R's for every call base R accepts; a call
+base R rejects (an argument it does not take, for one) is rejected too,
+sometimes with the package's classed error in place of base R's own.}
 
 \item{na.last}{Where missing values go: \code{TRUE} last, \code{FALSE} first, \code{NA}
 removed; for \code{lf_rank()} also \code{"keep"}.}
@@ -71,7 +80,10 @@ argument is an error of class \code{localefree_error_argument}.
 \item \code{lf_order()} takes one or more keys: text by its bytes, and a number, a
 logical value, a date or a factor's codes as base R orders them (none of
 which depends on the locale).  \code{decreasing} may give one value for each
-key.  \code{method} is refused.
+key.  \code{method} is refused.  As in \code{\link[=order]{order()}}, every argument before
+\code{na.last} is a key: a logical vector is a key, and so is an argument with
+any other name, \code{stri = FALSE} included; \code{strict} is matched only by its
+full name.
 \item \code{lf_rank()} returns the ranks, as \code{\link[=rank]{rank()}} does; \code{na.last} also takes
 \code{"keep"}.
 \item \code{lf_xtfrm()} returns the integer key \code{\link[=xtfrm]{xtfrm()}} returns for text: the
@@ -87,17 +99,43 @@ with every argument of base R's function (\code{partial}, \code{method},
 bytes, as base R does with the collation \code{"C"}.  Numbers, logical values,
 dates, factors and every object with its own \code{sort()}, \code{xtfrm()} or
 comparison methods take base R's own path at once; a character vector with
-a class that has none of these methods is ordered as text.  The differences
-from base R that remain: \code{method} does not change the order of text;
-\code{partial} sorting of text sorts it fully (which puts the elements at those
-positions in their place, as \code{partial} promises, and may place the others
-differently from base R); and text that is not valid UTF-8, or is marked as
-bytes, is an error of class \code{localefree_error_invalid_text}.
+a class that has none of these methods is ordered as text.  \code{partial}
+sorting of text is base R's own partial sort, run on an integer key of the
+text, so its result, its errors and its handling of missing values are those
+of the running version of R; making the key ranks all of the text, so it
+costs about what a full sort costs, more than base R's partial sort. So does
+base-mode \code{\link[=lf_median]{lf_median()}}, which sorts partially as \code{median()} does.  The
+differences from base R that remain:
+\code{method} does not change the order of text, and text that is not valid
+UTF-8, or is marked as bytes, is an error of class
+\code{localefree_error_invalid_text}.
 \code{\link[=lf_replacements]{lf_replacements()}} returns these forms under base R's names.
+}
 
-In both modes text marked Latin-1, or in the native encoding, is read as
-the characters it holds, and text that is not valid UTF-8, or is marked as
-bytes, is refused with an error of class \code{localefree_error_invalid_text}.
+\section{What text is}{
+
+Every function of the package reads text the same way, in both modes.  Text
+marked UTF-8 must be valid UTF-8.  Text marked Latin-1 is read as the
+characters it holds.  Unmarked text is in the session's native encoding: in
+a UTF-8 session it must be valid UTF-8; in a C or POSIX session, whose
+native encoding is ASCII, it must be ASCII (a byte above 0x7F has no
+meaning there, so it is refused rather than guessed at); in any other
+session it must be valid in that encoding, and is translated to UTF-8.
+Text marked as bytes is refused whatever it holds.  Each check is made on
+the text's own bytes before it is translated.  Text that fails is an error
+of class \code{localefree_error_invalid_text}, whose message lists the first five
+positions that fail and whose \code{positions} field holds all of them.
+
+Under a native encoding other than UTF-8, what is valid is what the
+platform's converter accepts: under Windows code page 1252 the byte 0x81
+becomes U+0081 and is accepted, as \code{iconv()} translates it.  Names are not
+text here: they are carried as they are and not checked.
+
+In strict mode a logical vector holding nothing but \code{NA} (R's untyped
+missing value, as a bare \code{NA} is) is missing text wherever text is taken, so
+\code{lf_min("a", NA)} is \code{NA}, and an empty logical vector (\code{logical()}) is
+empty text; \code{NA_integer_}, \code{NA_real_} and a logical vector with a \code{TRUE} or
+\code{FALSE} in it are still not text.
 }
 
 \examples{

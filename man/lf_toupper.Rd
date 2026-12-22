@@ -7,20 +7,29 @@
 \alias{lf_fold}
 \title{Change the case of text, the same in every locale}
 \usage{
-lf_toupper(x, strict = TRUE)
+lf_toupper(x, ..., strict = TRUE)
 
-lf_tolower(x, strict = TRUE)
+lf_tolower(x, ..., strict = TRUE)
 
-lf_casefold(x, upper = FALSE, strict = TRUE)
+lf_casefold(x, upper = FALSE, ..., strict = TRUE)
 
-lf_fold(x, strict = TRUE)
+lf_fold(x, ..., strict = TRUE)
 }
 \arguments{
 \item{x}{A character vector, a \code{\link[=localefree]{localefree()}} vector or a factor (anything
 \code{\link[=as.character]{as.character()}} takes with \code{strict = FALSE}).}
 
+\item{...}{Nothing: an argument here is an error, so that \code{strict} is given
+only by its full name.}
+
 \item{strict}{\code{TRUE} (the default) for the strict mode, \code{FALSE} for base R's
-behavior.  Give it by name.}
+behavior.  It comes after \code{...} in every function, so it is given only by
+its full name.  A stray positional argument is never a change of mode: it
+is an error, but in \code{lf_order()}, where it is one more key, and in
+\code{lf_sort()}, where it is \code{na.last} as in base R.  With \code{strict = FALSE}
+the result is identical to base R's for every call base R accepts; a call
+base R rejects (an argument it does not take, for one) is rejected too,
+sometimes with the package's classed error in place of base R's own.}
 
 \item{upper}{Whether to change to upper case.}
 }
@@ -86,10 +95,9 @@ its labels, a number its digits, \code{NULL} an empty character vector), and the
 attributes of character input are kept.  \code{lf_fold()} does the same with
 case folding.
 
-In both modes text marked Latin-1, or in the native encoding, is read as the
-characters it holds and returned as UTF-8; text that is not valid UTF-8, or
-is marked as bytes, is an error of class \code{localefree_error_invalid_text}
-(base R also gives an error).
+In both modes text is read as the section "What text is" of \code{\link[=lf_sort]{lf_sort()}}
+describes and returned as UTF-8; text that fails is an error of class
+\code{localefree_error_invalid_text} (base R also gives an error).
 }
 
 \examples{

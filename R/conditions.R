@@ -64,13 +64,14 @@ check_choice <- function(x, choices, arg, call = rlang::caller_env()) {
   x
 }
 
-# An error for arguments that only the other mode takes.
+# An error for arguments that only the other mode takes; `args` are labels from
+# unexpected_dots(), or names in backticks.
 abort_mode_arguments <- function(args, strict, call = rlang::caller_env()) {
   lf_abort(
     c(
       sprintf(
         "%s %s only with `strict = %s`.",
-        paste0("`", args, "`", collapse = ", "), if (length(args) == 1L) "is taken" else "are taken",
+        paste(args, collapse = ", "), if (length(args) == 1L) "is taken" else "are taken",
         if (strict) "FALSE" else "TRUE"
       ),
       i = if (strict) {
@@ -85,13 +86,34 @@ abort_mode_arguments <- function(args, strict, call = rlang::caller_env()) {
   )
 }
 
-# The names of the arguments in `dots` (from list(...)) that are not
-# `allowed`; an unnamed argument is "..".
+# Labels for the arguments in `dots` (from list(...)) that are not `allowed`:
+# a named one by its name in backticks, an unnamed one by its position among
+# the arguments `...` took ("unnamed argument 2 of `...`").
 unexpected_dots <- function(dots, allowed) {
   names <- names(dots)
   if (is.null(names)) {
     names <- rep("", length(dots))
   }
-  names[!nzchar(names)] <- ".."
-  unique(names[!(names %in% allowed)])
+  labels <- sprintf("unnamed argument %d of `...`", seq_along(dots))
+  labels[nzchar(names)] <- paste0("`", names[nzchar(names)], "`")
+  unique(labels[!nzchar(names) | !(names %in% allowed)])
+}
+
+# An error for arguments a function takes in neither mode.  The functions put
+# `...` before `strict` so that `strict` is reached only by its full name, and
+# refuse whatever lands in `...`.
+check_no_dots <- function(dots, fn, call = rlang::caller_env()) {
+  extra <- unexpected_dots(dots, character())
+  if (length(extra) > 0L) {
+    lf_abort(
+      c(
+        sprintf("`%s()` takes no further arguments: %s.", fn, paste(extra, collapse = ", ")),
+        i = "Give `strict` by its full name, as `strict = FALSE`."
+      ),
+      class = "argument",
+      argument = extra,
+      call = call
+    )
+  }
+  invisible(NULL)
 }

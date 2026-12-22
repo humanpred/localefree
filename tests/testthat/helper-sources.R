@@ -37,11 +37,12 @@ is_localefree_source <- function(root) {
 localefree_excuses <- function() {
   not_text <- "what is not text, or an object with its own methods"
   rbind(
-    locale_excuse("R/sort.R", "lf_sort", "sort", paste("base R's sort() for", not_text)),
-    locale_excuse("R/sort.R", "sort_text", c("sort.list", "order"), "the integer key of the text in byte order"),
+    locale_excuse("R/sort.R", "lf_sort", "sort", paste("base R's sort() for", not_text), n = 3L),
+    locale_excuse("R/sort.R", "sort_text_int", c("sort.list", "order"), "the integer key of the text in byte order"),
+    locale_excuse("R/sort.R", "partial_sort_text", "sort.int", "the integer key of the text in byte order"),
     locale_excuse("R/sort.R", "order_strict", "order", "integer keys and numbers, by the radix method"),
     locale_excuse("R/sort.R", "order_base", "order", paste("integer keys of text in byte order, and", not_text)),
-    locale_excuse("R/sort.R", "lf_rank", "rank", paste("the integer key of text in byte order, or", not_text)),
+    locale_excuse("R/sort.R", "lf_rank", "rank", paste("the integer key of text in byte order, or", not_text), n = 2L),
     locale_excuse("R/sort.R", "lf_xtfrm", c("rank", "xtfrm"), paste("the integer key of text, or", not_text)),
     locale_excuse(
       "R/scan.R", "scan_rules",

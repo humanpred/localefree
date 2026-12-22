@@ -34,7 +34,13 @@ lf_median(
 \item{na.rm}{Whether to drop missing values.}
 
 \item{strict}{\code{TRUE} (the default) for the strict mode, \code{FALSE} for base R's
-behavior.  Give it by name.}
+behavior.  It comes after \code{...} in every function, so it is given only by
+its full name.  A stray positional argument is never a change of mode: it
+is an error, but in \code{lf_order()}, where it is one more key, and in
+\code{lf_sort()}, where it is \code{na.last} as in base R.  With \code{strict = FALSE}
+the result is identical to base R's for every call base R accepts; a call
+base R rejects (an argument it does not take, for one) is rejected too,
+sometimes with the package's classed error in place of base R's own.}
 
 \item{finite}{For \code{lf_range()} with \code{strict = FALSE} only, as for \code{\link[=range]{range()}}.}
 
@@ -93,8 +99,9 @@ function, so \code{max()} of a date and text still follows the collation.  For
 objects, \code{lf_pmin()} and \code{lf_pmax()} run base R's own loop with the
 comparison made locale-free.  \code{even} is refused.
 
-In both modes text that is not valid UTF-8, or is marked as bytes, is an
-error of class \code{localefree_error_invalid_text}.
+In both modes text is read as the section "What text is" of \code{\link[=lf_sort]{lf_sort()}}
+describes; text that fails is an error of class
+\code{localefree_error_invalid_text}.
 }
 
 \examples{

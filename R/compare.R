@@ -11,8 +11,10 @@
 #'
 #' @section Strict mode (`strict = TRUE`, the default):
 #' Both arguments must be text (character vectors or [localefree()] vectors);
-#' anything else is an error of class `localefree_error_type`, and a missing
-#' second argument one of class `localefree_error_argument`.
+#' a logical vector of nothing but `NA` (such as a bare `NA`) is read as
+#' missing text, as `==` reads it.  Anything else is an error of class
+#' `localefree_error_type`, and a missing second argument one of class
+#' `localefree_error_argument`.
 #'
 #' @section Base mode (`strict = FALSE`):
 #' What base R's operator returns, for every input, except that text is
@@ -26,10 +28,13 @@
 #' A data frame's own `Ops` method compares each column with base R's
 #' operator, so a data frame compared with text still follows the collation.
 #'
-#' In both modes text that is not valid UTF-8, or is marked as bytes, is an
-#' error of class `localefree_error_invalid_text`.
+#' In both modes text is read as the section "What text is" of [lf_sort()]
+#' describes; text that fails is an error of class
+#' `localefree_error_invalid_text`.
 #'
 #' @param e1,e2 Character vectors (any vectors with `strict = FALSE`).
+#' @param ... Nothing: an argument here is an error, so that `strict` is given
+#'   only by its full name.
 #' @inheritParams lf_sort
 #' @returns A logical vector, with the attributes base R gives it.
 #' @family locale-free functions
@@ -39,25 +44,29 @@
 #' lf_gt(c(a = "\u00e9", b = "e"), "z")
 #' lf_le(c("a", "b", NA), "b")
 #' lf_lt(10, "9", strict = FALSE)
-lf_lt <- function(e1, e2, strict = TRUE) {
+lf_lt <- function(e1, e2, ..., strict = TRUE) {
+  check_no_dots(list(...), "lf_lt")
   relop(`<`, "<", e1, e2, strict)
 }
 
 #' @rdname lf_lt
 #' @export
-lf_le <- function(e1, e2, strict = TRUE) {
+lf_le <- function(e1, e2, ..., strict = TRUE) {
+  check_no_dots(list(...), "lf_le")
   relop(`<=`, "<=", e1, e2, strict)
 }
 
 #' @rdname lf_lt
 #' @export
-lf_gt <- function(e1, e2, strict = TRUE) {
+lf_gt <- function(e1, e2, ..., strict = TRUE) {
+  check_no_dots(list(...), "lf_gt")
   relop(`>`, ">", e1, e2, strict)
 }
 
 #' @rdname lf_lt
 #' @export
-lf_ge <- function(e1, e2, strict = TRUE) {
+lf_ge <- function(e1, e2, ..., strict = TRUE) {
+  check_no_dots(list(...), "lf_ge")
   relop(`>=`, ">=", e1, e2, strict)
 }
 
@@ -73,6 +82,8 @@ relop <- function(op, name, e1, e2, strict, call = rlang::caller_env()) {
     return(op(e1))
   }
   if (strict) {
+    e1 <- missing_as_text(e1)
+    e2 <- missing_as_text(e2)
     if (!is_text(e1)) {
       abort_not_text(e1, "e1", call = call)
     }
@@ -140,8 +151,9 @@ relop_operand <- function(x, name) {
 #' objects, `lf_pmin()` and `lf_pmax()` run base R's own loop with the
 #' comparison made locale-free.  `even` is refused.
 #'
-#' In both modes text that is not valid UTF-8, or is marked as bytes, is an
-#' error of class `localefree_error_invalid_text`.
+#' In both modes text is read as the section "What text is" of [lf_sort()]
+#' describes; text that fails is an error of class
+#' `localefree_error_invalid_text`.
 #'
 #' @param ... Character vectors (any vectors with `strict = FALSE`).  For
 #'   `lf_median()` with `strict = FALSE`, the further arguments of [median()].
@@ -200,7 +212,7 @@ lf_range <- function(..., na.rm = FALSE, finite = FALSE, strict = TRUE) {
   args <- list(...)
   if (strict) {
     if (!missing(finite)) {
-      abort_mode_arguments("finite", strict = TRUE)
+      abort_mode_arguments("`finite`", strict = TRUE)
     }
     return(c(
       text_extreme(args, na.rm, last = FALSE, fn = "lf_range"),
@@ -256,7 +268,7 @@ lf_median <- function(x, na.rm = FALSE, ..., even = c("error", "lower", "upper")
     return(text_median(x, na.rm, even))
   }
   if (!missing(even)) {
-    abort_mode_arguments("even", strict = FALSE)
+    abort_mode_arguments("`even`", strict = FALSE)
   }
   if (has_method(x, "median") || !is.character(x)) {
     return(stats::median(x, na.rm = na.rm, ...))
@@ -298,6 +310,7 @@ text_args <- function(args, call) {
 
 text_extreme <- function(args, na.rm, last, fn, call = rlang::caller_env()) {
   check_flag(na.rm, "na.rm", call = call)
+  args <- lapply(args, missing_as_text)
   names <- text_args(args, call)
   text <- as.character(unlist(lapply(seq_along(args), utf8_arg, args = args, names = names, call = call)))
   if (!na.rm && anyNA(text)) {
@@ -319,6 +332,7 @@ text_parallel <- function(fun, args, na.rm, call = rlang::caller_env()) {
   if (length(args) == 0L) {
     lf_abort("At least one argument is needed.", class = "argument", argument = "...", call = call)
   }
+  args <- lapply(args, missing_as_text)
   names <- text_args(args, call)
   ranked <- joint_ranks(args, names, levels = TRUE, call = call)
   ranks <- do.call(fun, c(ranked$ranks, list(na.rm = na.rm)))
@@ -326,6 +340,7 @@ text_parallel <- function(fun, args, na.rm, call = rlang::caller_env()) {
 }
 
 text_median <- function(x, na.rm, even, call = rlang::caller_env()) {
+  x <- missing_as_text(x)
   if (!is_text(x)) {
     abort_not_text(x, "x", call = call)
   }

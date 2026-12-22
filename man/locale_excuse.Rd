@@ -2,34 +2,57 @@
 % Please edit documentation in R/scan.R
 \name{locale_excuse}
 \alias{locale_excuse}
-\title{Excuse a call that find_locale_calls() reports}
+\title{Excuse calls that find_locale_calls() reports}
 \usage{
-locale_excuse(file, fn, call, reason)
+locale_excuse(file, fn, call, reason, n = 1L)
 }
 \arguments{
-\item{file}{The file, as \code{\link[=find_locale_calls]{find_locale_calls()}} reports it.}
+\item{file}{The file, as \code{\link[=find_locale_calls]{find_locale_calls()}} reports it (\code{./a.R} and
+\code{a.R} are the same file).  The report follows the spelling of the path
+the scan was given, so an excuse matches only a scan given the file the
+same way (see the section Files of \code{\link[=find_locale_calls]{find_locale_calls()}}).}
 
-\item{fn}{The target of the top-level assignment that holds the call (\code{""} for
-a call in no assignment), as \code{find_locale_calls()} reports it.}
+\item{fn}{The function that holds the call, as \code{\link[=find_locale_calls]{find_locale_calls()}}
+reports it (see the section below).}
 
 \item{call}{The name of the function called (\code{"sort"}, \code{"toupper"}).}
 
-\item{reason}{Why the call does not depend on the locale.}
+\item{reason}{Why the calls do not depend on the locale.}
+
+\item{n}{How many calls of \code{call} the function holds, a whole number from
+1 to the largest integer.}
 }
 \value{
-A data frame with the columns \code{file}, \code{fn}, \code{call} and \code{reason}.
-Missing or empty values (but an empty \code{fn}) are an error of class
-\code{localefree_error_excuses}.
+A data frame with the columns \code{file}, \code{fn}, \code{call}, \code{reason} and
+\code{n}.  A value that is not text (or for \code{n} a count), a missing or empty
+value (but an empty \code{fn}), or lengths that do not recycle, are an error of
+class \code{localefree_error_excuses}.
 }
 \description{
 Makes the rows of the \code{excuses} argument of \code{\link[=find_locale_calls]{find_locale_calls()}} and
-\code{\link[=expect_locale_free]{expect_locale_free()}}: each excuses every reported call of \code{call} in the
-function \code{fn} of \code{file}.  The arguments are recycled to a common length.
+\code{\link[=expect_locale_free]{expect_locale_free()}}.  A row excuses the calls of \code{call} in the function
+\code{fn} of \code{file} while that function holds exactly \code{n} of them; when it holds
+more or fewer, every one of them is reported again, so that a new call added
+to an excused function is looked at.  The arguments are recycled to a
+common length; a length of zero gives no excuses.
 }
+\section{Which function holds a call}{
+
+\code{fn} is the target of the top-level assignment that holds the call: \code{f} in
+\code{f <- function(x) ...}, and \code{lst$f} in \code{lst$f <- function(x) ...}.  A
+function defined as a named argument inside that assignment is added after
+a \code{$}: the method \code{f} of \code{X <- R6::R6Class("X", public = list(f = function() ...))} is \code{X$f}, and so is \code{f} in \code{X <- list(f = function() ...)}.  A call in
+\code{setMethod()}, \code{setGeneric()}, \code{setReplaceMethod()} or \code{setValidity()} at
+the top level is held by that call with its first two arguments as written,
+such as \code{setMethod("show", "myclass")}.  Anything else at the top level, in
+\code{local()} among them, is \code{""}; give such code a function of its own to
+excuse it precisely.
+}
+
 \examples{
 rbind(
   locale_excuse("R/a.R", "positions", "order", "integers"),
-  locale_excuse("R/b.R", "codes", c("sort", "rank"), "numbers")
+  locale_excuse("R/b.R", "codes", c("sort", "rank"), "numbers", n = c(2, 1))
 )
 }
 \seealso{

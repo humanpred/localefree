@@ -49,7 +49,7 @@ test_that("lf_sort() refuses what is not text and bad arguments", {
   expect_error(lf_sort(1), class = "localefree_error_type")
   expect_error(lf_sort(NULL), class = "localefree_error_type")
   expect_error(lf_sort(list("a")), class = "localefree_error_type")
-  expect_error(lf_sort(NA), class = "localefree_error_type")
+  expect_error(lf_sort(NA_integer_), class = "localefree_error_type")
   expect_error(lf_sort("a", decreasing = NA), class = "localefree_error_argument")
   expect_error(lf_sort("a", decreasing = c(TRUE, FALSE)), class = "localefree_error_argument")
   expect_error(lf_sort("a", na.last = "keep"), class = "localefree_error_argument")
@@ -276,4 +276,25 @@ test_that("has_method() finds S3 methods and S4 objects", {
   setClass("LfS4Test", representation(x = "character"), where = globalenv())
   withr::defer(removeClass("LfS4Test", where = globalenv()))
   expect_true(has_method(methods::new("LfS4Test", x = "a"), "sort"))
+})
+
+test_that("base-mode sort() binds positional arguments as base R does", {
+  x <- c("b", "a", NA)
+  expect_identical(lf_sort(x, FALSE, TRUE, strict = FALSE), c("a", "b", NA))
+  expect_identical(lf_replacements()$sort(x, FALSE, TRUE), sort(x, FALSE, TRUE))
+  expect_identical(lf_sort(x, TRUE, FALSE, strict = FALSE), c(NA, "b", "a"))
+})
+
+test_that("base-mode partial sorting is base R's own, bounds and missing values included", {
+  named <- c(d = "b", e = "a", f = NA, g = "B", h = "a")
+  for (case in list(
+    list(partial = 0L, na.last = FALSE), list(partial = 10L, na.last = TRUE), list(partial = 10L, na.last = FALSE),
+    list(partial = 2L, na.last = TRUE), list(partial = 2L, na.last = NA), list(partial = c(1L, 3L), na.last = FALSE)
+  )) {
+    for (method in c("auto", "shell", "quick", "qu")) {
+      args <- c(list(named), case, list(method = method))
+      base <- withr::with_collate("C", outcome(do.call(sort, args)))
+      expect_identical(outcome(do.call(lf_sort, c(args, list(strict = FALSE)))), base, info = paste(case, method))
+    }
+  }
 })

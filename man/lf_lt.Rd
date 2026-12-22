@@ -7,19 +7,28 @@
 \alias{lf_ge}
 \title{Compare text by its bytes}
 \usage{
-lf_lt(e1, e2, strict = TRUE)
+lf_lt(e1, e2, ..., strict = TRUE)
 
-lf_le(e1, e2, strict = TRUE)
+lf_le(e1, e2, ..., strict = TRUE)
 
-lf_gt(e1, e2, strict = TRUE)
+lf_gt(e1, e2, ..., strict = TRUE)
 
-lf_ge(e1, e2, strict = TRUE)
+lf_ge(e1, e2, ..., strict = TRUE)
 }
 \arguments{
 \item{e1, e2}{Character vectors (any vectors with \code{strict = FALSE}).}
 
+\item{...}{Nothing: an argument here is an error, so that \code{strict} is given
+only by its full name.}
+
 \item{strict}{\code{TRUE} (the default) for the strict mode, \code{FALSE} for base R's
-behavior.  Give it by name.}
+behavior.  It comes after \code{...} in every function, so it is given only by
+its full name.  A stray positional argument is never a change of mode: it
+is an error, but in \code{lf_order()}, where it is one more key, and in
+\code{lf_sort()}, where it is \code{na.last} as in base R.  With \code{strict = FALSE}
+the result is identical to base R's for every call base R accepts; a call
+base R rejects (an argument it does not take, for one) is rejected too,
+sometimes with the package's classed error in place of base R's own.}
 }
 \value{
 A logical vector, with the attributes base R gives it.
@@ -37,8 +46,10 @@ compares as \code{NA}.
 \section{Strict mode (\code{strict = TRUE}, the default)}{
 
 Both arguments must be text (character vectors or \code{\link[=localefree]{localefree()}} vectors);
-anything else is an error of class \code{localefree_error_type}, and a missing
-second argument one of class \code{localefree_error_argument}.
+a logical vector of nothing but \code{NA} (such as a bare \code{NA}) is read as
+missing text, as \code{==} reads it.  Anything else is an error of class
+\code{localefree_error_type}, and a missing second argument one of class
+\code{localefree_error_argument}.
 }
 
 \section{Base mode (\code{strict = FALSE})}{
@@ -54,8 +65,9 @@ character vector with a class that has no such method is compared as text.
 A data frame's own \code{Ops} method compares each column with base R's
 operator, so a data frame compared with text still follows the collation.
 
-In both modes text that is not valid UTF-8, or is marked as bytes, is an
-error of class \code{localefree_error_invalid_text}.
+In both modes text is read as the section "What text is" of \code{\link[=lf_sort]{lf_sort()}}
+describes; text that fails is an error of class
+\code{localefree_error_invalid_text}.
 }
 
 \examples{

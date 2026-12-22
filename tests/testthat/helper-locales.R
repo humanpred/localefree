@@ -31,6 +31,31 @@ local_stringi_locale <- function(locale, env = parent.frame()) {
   invisible(old)
 }
 
+# Whether stringi's own case mapping follows its default locale on this build:
+# with `locale` as the default, a mapping that locale changes.
+stringi_follows_default <- function(locale) {
+  local_stringi_locale(locale)
+  if (locale == "lt_LT") {
+    return(identical(stringi::stri_trans_tolower("\u00cc"), "i\u0307\u0300"))
+  }
+  identical(stringi::stri_trans_toupper("i"), "\u0130")
+}
+
+# Skip the calling test where stringi does not case by its default locale,
+# which is so on some builds (one compiled from source for R 4.1 sets and
+# reports the default locale and still cases by the root locale); fail
+# instead when LOCALEFREE_REQUIRE_STRINGI_LOCALE is "true" (the CI jobs where
+# it holds).
+skip_unless_stringi_follows <- function(locale) {
+  if (stringi_follows_default(locale)) {
+    return(invisible(TRUE))
+  }
+  if (identical(Sys.getenv("LOCALEFREE_REQUIRE_STRINGI_LOCALE"), "true")) {
+    testthat::fail(sprintf("LOCALEFREE_REQUIRE_STRINGI_LOCALE is true, but stringi does not case by %s", locale))
+  }
+  testthat::skip(sprintf("stringi on this build does not follow its default locale (%s) in case mapping", locale))
+}
+
 # A string with a mark of "bytes"; R cannot mark ASCII text so, so it holds
 # a byte above 0x7f.
 bytes_marked <- function() {
@@ -95,4 +120,47 @@ expect_like_base <- function(expr, env = parent.frame()) {
     expect_identical(got, base, info = paste(collation, paste(deparse(expr), collapse = " ")))
   }
   invisible(base)
+}
+
+# Set LC_CTYPE to the first of `candidates` this machine can set, for the rest
+# of the calling test; skip where none can be set, or fail when `required`
+# names an environment variable that is "true".
+local_ctype <- function(candidates, required = NULL, env = parent.frame()) {
+  for (locale in candidates) {
+    if (ctype_settable(locale)) {
+      # Windows R warns that a code page other than UTF-8 "may cause problems":
+      # that is what these tests are about.
+      suppressWarnings(withr::local_locale(c(LC_CTYPE = locale), .local_envir = env))
+      return(invisible(locale))
+    }
+  }
+  if (!is.null(required) && identical(Sys.getenv(required), "true")) {
+    testthat::fail(sprintf("%s is true, but none of %s can be set", required, paste(candidates, collapse = ", ")))
+  }
+  testthat::skip(sprintf("none of the locales %s can be set here", paste(candidates, collapse = ", ")))
+}
+
+# A logical NA argument as NA_character_ (or as NA_integer_), with its
+# attributes, for comparing the strict functions' reading of a logical NA.
+missing_text_arg <- function(arg) {
+  if (!is.logical(arg) || !all(is.na(arg))) {
+    return(arg)
+  }
+  out <- rep(NA_character_, length(arg))
+  attributes(out) <- attributes(arg)
+  out
+}
+
+missing_integer_arg <- function(arg) {
+  if (!is.logical(arg) || !all(is.na(arg)) || length(arg) == 0L) {
+    return(arg)
+  }
+  out <- rep(NA_integer_, length(arg))
+  attributes(out) <- attributes(arg)
+  out
+}
+
+# An empty logical argument as an empty character vector.
+empty_logical_as_text <- function(arg) {
+  if (is.logical(arg) && length(arg) == 0L) character() else arg
 }

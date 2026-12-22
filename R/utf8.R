@@ -1,32 +1,77 @@
 # Text as UTF-8, and its byte order: the core every function of the package
 # shares, in both modes.
 #
-# utf8_text() is the one place that decides what text is: a string marked
-# Latin-1 or in the native encoding is translated to UTF-8 (enc2utf8()), and a
-# string marked as bytes, or whose bytes are not valid UTF-8, is refused,
-# because it has no characters to order or to case.  The byte order is the
-# order vctrs::vec_rank() gives UTF-8 strings, which vctrs documents as the
-# C-locale order (comparing the bytes as unsigned values, so the order of the
-# code points), and the order base R's order(method = "radix") gives them.
+# utf8_text() is the one place that decides what text is (see the section
+# "What text is" of ?lf_sort).  The byte order is the order vctrs::vec_rank()
+# gives UTF-8 strings, which vctrs documents as the C-locale order (comparing
+# the bytes as unsigned values, so the order of the code points), and the
+# order base R's order(method = "radix") gives them.
 
 # `x` (a character vector, or anything as.vector() turns into one) as plain
 # UTF-8 strings, without attributes; an error of class
 # localefree_error_invalid_text when any string is not text.
+#
+# Every string is judged by its own bytes before it is translated: enc2utf8()
+# turns bytes that are not valid in the native encoding into escapes such as
+# "<81>", which are valid UTF-8, so a check after translating alone would
+# pass them.  validUTF8() is TRUE for NA.
 utf8_text <- function(x, arg = "x", call = rlang::caller_env()) {
   x <- as.vector(x, "character")
-  bytes <- Encoding(x) == "bytes"
-  if (any(bytes)) {
-    out <- x
-    out[!bytes] <- enc2utf8(x[!bytes])
-  } else {
-    out <- enc2utf8(x)
+  encoding <- Encoding(x)
+  # The common case, all text UTF-8 already, costs one validUTF8() pass.
+  if (isTRUE(l10n_info()[["UTF-8"]]) && all(encoding == "unknown" | encoding == "UTF-8")) {
+    valid <- validUTF8(x)
+    if (!all(valid)) {
+      abort_invalid_text(which(!valid), arg, call)
+    }
+    return(x)
   }
-  # validUTF8() is TRUE for NA.
-  bad <- bytes | !validUTF8(out)
+  out <- x
+  bad <- encoding == "bytes"
+  unmarked <- encoding == "unknown" & !is.na(x)
+  # UTF-8 already: marked so, or unmarked in a UTF-8 session.
+  as_is <- encoding == "UTF-8" | (unmarked & isTRUE(l10n_info()[["UTF-8"]]))
+  bad[as_is] <- !validUTF8(x[as_is])
+  # Latin-1: every byte is a character, so the translation cannot fail.
+  latin1 <- encoding == "latin1"
+  out[latin1] <- enc2utf8(x[latin1])
+  # Unmarked in a session whose native encoding is not UTF-8: in a C or POSIX
+  # session the native encoding is ASCII, so any other byte is refused; in any
+  # other, the text must be valid in it, as iconv() judges it.
+  native <- unmarked & !as_is
+  if (Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")) {
+    # The ASCII test comes first: some iconv() builds stop with an error on a
+    # lone byte above 0x7F instead of returning NA.
+    bad[native] <- grepl("[\\x80-\\xff]", x[native], perl = TRUE, useBytes = TRUE)
+    native <- native & !bad
+  }
+  if (any(native)) {
+    converted <- native_to_utf8(x[native])
+    bad[native] <- is.na(converted) | !validUTF8(converted)
+    out[native] <- converted
+  }
   if (any(bad)) {
     abort_invalid_text(which(bad), arg, call)
   }
   out
+}
+
+# Unmarked strings in the native encoding translated to UTF-8 by iconv(), NA
+# for a string iconv() cannot translate, also where it stops with an error.
+native_to_utf8 <- function(x) {
+  converted <- try(iconv(x, "", "UTF-8"), silent = TRUE)
+  if (inherits(converted, "try-error")) {
+    converted <- vapply(x, native_to_utf8_one, character(1L), USE.NAMES = FALSE)
+  }
+  converted
+}
+
+native_to_utf8_one <- function(string) {
+  tryCatch(iconv(string, "", "UTF-8"), error = na_text)
+}
+
+na_text <- function(error) {
+  NA_character_
 }
 
 abort_invalid_text <- function(bad, arg, call) {
@@ -116,6 +161,19 @@ text_from_ranks <- function(ranks, levels) {
   text <- levels[as.vector(ranks)]
   attributes(text) <- attributes(ranks)
   text
+}
+
+# A logical vector of nothing but NA (a bare `NA` most often, R's untyped
+# missing value) as missing text with the same attributes, as `==` on text
+# already reads it; anything else as it is.  Every strict entry that takes
+# text passes its text through this.
+missing_as_text <- function(x) {
+  if (!is.logical(x) || is.object(x) || !all(is.na(x))) {
+    return(x)
+  }
+  out <- rep(NA_character_, length(x))
+  attributes(out) <- attributes(x)
+  out
 }
 
 # Whether `x` is text for the strict mode: a character vector, the localefree

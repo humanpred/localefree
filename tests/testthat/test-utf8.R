@@ -55,3 +55,44 @@ test_that("describe_type() names a type or a class", {
   expect_identical(describe_type(as.raw(1)), "a raw vector")
   expect_identical(describe_type(factor("a")), "an object of class <factor>")
 })
+
+test_that("in a C session unmarked text must be ASCII; marked text is read by its mark", {
+  local_ctype(c("C", "POSIX"))
+  expect_false(isTRUE(l10n_info()[["UTF-8"]]))
+  utf8_bytes <- rawToChar(as.raw(c(0x63, 0xc3, 0xa9)))
+  err <- expect_error(utf8_text(c("abc", utf8_bytes)), class = "localefree_error_invalid_text")
+  expect_identical(err$positions, 2L)
+  expect_error(lf_lt(utf8_bytes, "d"), class = "localefree_error_invalid_text")
+  expect_identical(utf8_text(c("abc", NA)), c("abc", NA))
+  expect_identical(utf8_text("caf\u00e9"), "caf\u00e9")
+  expect_identical(utf8_text(latin1_marked()), "fa\u00e7ade")
+  expect_identical(lf_sort(c("b", "B", "\u00e9")), c("B", "b", "\u00e9"))
+})
+
+test_that("in a session whose native encoding is not UTF-8, unmarked text must be valid in it", {
+  # Code page 932 (Shift-JIS), where 0x81 begins a two-byte character.
+  local_ctype(c("Japanese_Japan.932", "ja_JP.SJIS", "ja_JP.sjis"), required = "LOCALEFREE_REQUIRE_NATIVE_LOCALE")
+  expect_false(isTRUE(l10n_info()[["UTF-8"]]))
+  expect_error(utf8_text(rawToChar(as.raw(c(0x61, 0x81, 0x20)))), class = "localefree_error_invalid_text")
+  hiragana_a <- rawToChar(as.raw(c(0x82, 0xa0)))
+  expect_identical(utf8_text(hiragana_a), "\u3042")
+  expect_identical(Encoding(utf8_text(hiragana_a)), "UTF-8")
+  expect_identical(lf_sort(c(hiragana_a, "a")), c("a", hiragana_a))
+})
+
+test_that("in a C session a lone byte above 0x7F is refused with the positions", {
+  local_ctype(c("C", "POSIX"))
+  bytes <- c(rawToChar(as.raw(0x80)), "ok", rawToChar(as.raw(0xff)), rawToChar(as.raw(c(0x61, 0x80))))
+  err <- expect_error(utf8_text(bytes), class = "localefree_error_invalid_text")
+  expect_identical(err$positions, c(1L, 3L, 4L))
+  # Asked directly, iconv() stops on such a byte on some platforms and returns
+  # NA on others; either way the string is not text.
+  expect_identical(native_to_utf8(c("a", rawToChar(as.raw(0x80)))), c("a", NA))
+})
+
+test_that("a string iconv() stops on is refused like one it cannot translate", {
+  expect_identical(native_to_utf8_one(rawToChar(as.raw(0x61))), "a")
+  expect_identical(na_text(simpleError("x")), NA_character_)
+  local_ctype(c("Japanese_Japan.932", "ja_JP.SJIS", "ja_JP.sjis"), required = "LOCALEFREE_REQUIRE_NATIVE_LOCALE")
+  expect_identical(native_to_utf8(c("a", rawToChar(as.raw(c(0x82, 0xa0))))), c("a", "\u3042"))
+})
