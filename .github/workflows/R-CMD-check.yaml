@@ -9,10 +9,11 @@ name: R-CMD-check.yaml
 
 permissions: read-all
 
-# A newer run for the same ref (a branch, or a pull request's merge ref)
-# cancels the one it supersedes, except on main, where every push is checked to
-# the end.  A push and a pull request are different refs, so a branch with a
-# pull request still runs once for each.
+# One run at a time for each ref (a branch, or a pull request's merge ref): a
+# newer run cancels a running one, except on main, where a running check is
+# left to finish (a newer run still replaces one that is only pending).  A push
+# and a pull request are different refs, so a branch with a pull request still
+# runs once for each.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}

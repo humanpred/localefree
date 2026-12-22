@@ -38,7 +38,10 @@
 #' a class that has none of these methods is ordered as text.  `partial`
 #' sorting of text is base R's own partial sort, run on an integer key of the
 #' text, so its result, its errors and its handling of missing values are those
-#' of the running version of R.  The differences from base R that remain:
+#' of the running version of R; making the key ranks all of the text, so it
+#' costs about what a full sort costs, more than base R's partial sort (and
+#' base-mode [lf_median()], which sorts partially as `median()` does, with
+#' it).  The differences from base R that remain:
 #' `method` does not change the order of text, and text that is not valid
 #' UTF-8, or is marked as bytes, is an error of class
 #' `localefree_error_invalid_text`.
@@ -240,15 +243,15 @@ partial_sort_text <- function(x, partial, na.last, decreasing, method, index.ret
   if (!is.na(chosen) && chosen %in% c("auto", "quick")) {
     method <- "shell"
   }
-  text <- utf8_text(x)
-  levels <- byte_levels(text)
-  key <- match(text, levels)
+  key <- byte_key(x)
   names(key) <- names(x)
   sorted <- sort.int(
     key,
     partial = partial, na.last = na.last, decreasing = decreasing, method = method, index.return = index.return
   )
-  originals <- as.vector(x)[match(levels, text)]
+  # The first string of `x` with each key, so that the result holds the
+  # strings of `x` and not their translations.
+  originals <- as.vector(x)[match(seq_len(max(c(0L, key), na.rm = TRUE)), key)]
   out <- originals[as.vector(sorted)]
   names(out) <- names(sorted)
   out

@@ -102,7 +102,10 @@ comparison methods take base R's own path at once; a character vector with
 a class that has none of these methods is ordered as text.  \code{partial}
 sorting of text is base R's own partial sort, run on an integer key of the
 text, so its result, its errors and its handling of missing values are those
-of the running version of R.  The differences from base R that remain:
+of the running version of R; making the key ranks all of the text, so it
+costs about what a full sort costs, more than base R's partial sort (and
+base-mode \code{\link[=lf_median]{lf_median()}}, which sorts partially as \code{median()} does, with
+it).  The differences from base R that remain:
 \code{method} does not change the order of text, and text that is not valid
 UTF-8, or is marked as bytes, is an error of class
 \code{localefree_error_invalid_text}.
