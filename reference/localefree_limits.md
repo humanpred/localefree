@@ -18,8 +18,13 @@ localefree_limits()
 A data frame with one row per call: `call` (the code, with `x` a
 `localefree` vector), `result` (one of the four above), `class_kept`
 (whether a text result is still a `localefree` vector; `NA` when the
-result is not text), `needs` (a package the call needs, `NA` for none)
-and `note`.
+result is not text), `needs` (a package the call needs, `NA` for none),
+`note`, and two columns for the tests: `input`, the code of the
+`localefree` vector `x` the row is measured on where the usual one,
+`localefree(c("b", "B", "a"))`, cannot tell the byte order from the
+session's, and `bytes`, the code of what the byte order gives, which the
+result must equal ("keeps the byte order") or must not ("ignores the
+class"); `NA` where not needed.
 
 ## Details
 
@@ -35,8 +40,9 @@ The `result` of a row is one of:
   but sorting it later follows the session's collation.
 
 - `"ignores the class"`: the function does not dispatch on class, and
-  its result follows the session's locale or collation as it does for
-  plain text. Use the explicit functions or the replacements instead.
+  gives what it gives for plain text: an order or a case that follows
+  the session's locale or collation, or the function's own named locale.
+  Use the package's functions instead.
 
 ## See also
 
@@ -49,17 +55,27 @@ Other localefree class:
 limits <- localefree_limits()
 limits[limits$result == "ignores the class", c("call", "note")]
 #>                                                                                  call
-#> 39                                                                         toupper(x)
-#> 40                                                                        sort.int(x)
-#> 41                                                                       sort.list(x)
-#> 42                                                                     is.unsorted(x)
-#> 43 merge(data.frame(k = x, v = seq_along(x)), data.frame(k = c("a", "B"), w = 1:2))$k
-#> 44                                                  grepl("A", x, ignore.case = TRUE)
-#>                                                                                        note
-#> 39 also `tolower()` and `casefold()`: case follows the session's locale; use `lf_toupper()`
-#> 40                                                              use `sort()` or `lf_sort()`
-#> 41                                                            use `order()` or `lf_order()`
-#> 42                                                           use `is.unsorted(lf_xtfrm(x))`
-#> 43                      `merge()` orders its rows with `sort.list()`; order them afterwards
-#> 44            also `sub()` and `gsub()`: matching without case follows the session's locale
+#> 9                                                                         max("a", x)
+#> 10                                                                        min("a", x)
+#> 11                                                                      range("a", x)
+#> 52                                                                         toupper(x)
+#> 53                                                               stringr::str_sort(x)
+#> 54                                               stringi::stri_sort(x, locale = "en")
+#> 55                                                                        sort.int(x)
+#> 56                                                                       sort.list(x)
+#> 57                                                                     is.unsorted(x)
+#> 58 merge(data.frame(k = x, v = seq_along(x)), data.frame(k = c("a", "B"), w = 1:2))$k
+#> 59                                                  grepl("A", x, ignore.case = TRUE)
+#>                                                                                                 note
+#> 9  `min()`, `max()` and `range()` dispatch on their first argument; put `x` first, or use `lf_max()`
+#> 10                                                                                                  
+#> 11                                                                                                  
+#> 52          also `tolower()` and `casefold()`: case follows the session's locale; use `lf_toupper()`
+#> 53                          ICU's "en" order, the function's own locale; also `stringr::str_order()`
+#> 54                                                                                  ICU's "en" order
+#> 55                                                                       use `sort()` or `lf_sort()`
+#> 56                                                                     use `order()` or `lf_order()`
+#> 57                                                                    use `is.unsorted(lf_xtfrm(x))`
+#> 58                               `merge()` orders its rows with `sort.list()`; order them afterwards
+#> 59                     also `sub()` and `gsub()`: matching without case follows the session's locale
 ```

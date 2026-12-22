@@ -32,6 +32,25 @@ lf_sort(x)       # "B" "a" "b" "z" "é", on every machine
 lf_toupper("i")  # "I", in every locale
 ```
 
+Three consequences to know first:
+
+``` r
+
+lf_sort(c("b", "B", "é", "z", "10", "9"))  # "10" "9" "B" "b" "z" "é": upper case
+                                            # before lower, accents after "z",
+                                            # "10" before "9"
+lf_toupper("straße")                        # "STRASSE": full Unicode case mapping
+                                            # can change the number of characters
+c("z", localefree("a"))                     # plain text: c() keeps the class only
+                                            # when the localefree vector comes first
+```
+
+Comparison is by bytes, with no Unicode normalization: `"e\u0301"` (e
+and a combining accent) and `"\u00e9"` look alike but are different
+text; normalize with
+[`stringi::stri_trans_nfc()`](https://rdrr.io/pkg/stringi/man/stri_trans_nf.html)
+first where that matters.
+
 ## One family of functions, two modes
 
 [`lf_sort()`](https://humanpred.github.io/localefree/reference/lf_sort.md),
@@ -122,6 +141,19 @@ line:
 ``` r
 
 expect_locale_free(testthat::test_path("..", ".."))
+```
+
+By default it looks for the case functions only
+([`toupper()`](https://rdrr.io/r/base/chartr.html),
+[`tolower()`](https://rdrr.io/r/base/chartr.html),
+[`casefold()`](https://rdrr.io/r/base/chartr.html) and stringi’s case
+mappers without a fixed locale). Sorting,
+[`factor()`](https://rdrr.io/r/base/factor.html), stringi’s collators
+and vctrs’ orderings are groups to turn on by name, or all at once:
+
+``` r
+
+find_locale_calls("R", rules = "all")
 ```
 
 ## Installation

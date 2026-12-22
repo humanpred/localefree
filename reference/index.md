@@ -50,7 +50,7 @@ where it cannot help.
   [`expect_locale_free()`](https://humanpred.github.io/localefree/reference/find_locale_calls.md)
   : Find calls whose result depends on the locale
 - [`locale_excuse()`](https://humanpred.github.io/localefree/reference/locale_excuse.md)
-  : Excuse a call that find_locale_calls() reports
+  : Excuse calls that find_locale_calls() reports
 
 ## The package
 

@@ -60,13 +60,13 @@ is not (<code>lf_toupper("stra\u00dfe")</code> is <code>"STRASSE"</code>, but
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">lf_toupper</span><span class="op">(</span><span class="va">x</span>, strict <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">lf_toupper</span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span>, strict <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu">lf_tolower</span><span class="op">(</span><span class="va">x</span>, strict <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="fu">lf_tolower</span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span>, strict <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu">lf_casefold</span><span class="op">(</span><span class="va">x</span>, upper <span class="op">=</span> <span class="cn">FALSE</span>, strict <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="fu">lf_casefold</span><span class="op">(</span><span class="va">x</span>, upper <span class="op">=</span> <span class="cn">FALSE</span>, <span class="va">...</span>, strict <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu">lf_fold</span><span class="op">(</span><span class="va">x</span>, strict <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu">lf_fold</span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span>, strict <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -78,9 +78,20 @@ is not (<code>lf_toupper("stra\u00dfe")</code> is <code>"STRASSE"</code>, but
 <code><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character()</a></code> takes with <code>strict = FALSE</code>).</p></dd>
 
 
+<dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
+<dd><p>Nothing: an argument here is an error, so that <code>strict</code> is given
+only by its full name.</p></dd>
+
+
 <dt id="arg-strict">strict<a class="anchor" aria-label="anchor" href="#arg-strict"></a></dt>
 <dd><p><code>TRUE</code> (the default) for the strict mode, <code>FALSE</code> for base R's
-behavior.  Give it by name.</p></dd>
+behavior.  It comes after <code>...</code> in every function, so it is given only by
+its full name.  A stray positional argument is never a change of mode: it
+is an error, but in <code><a href="lf_sort.html">lf_order()</a></code>, where it is one more key, and in
+<code><a href="lf_sort.html">lf_sort()</a></code>, where it is <code>na.last</code> as in base R.  With <code>strict = FALSE</code>
+the result is identical to base R's for every call base R accepts; a call
+base R rejects (an argument it does not take, for one) is rejected too,
+sometimes with the package's classed error in place of base R's own.</p></dd>
 
 
 <dt id="arg-upper">upper<a class="anchor" aria-label="anchor" href="#arg-upper"></a></dt>
@@ -139,10 +150,9 @@ character is turned into text with <code><a href="https://rdrr.io/r/base/charact
 its labels, a number its digits, <code>NULL</code> an empty character vector), and the
 attributes of character input are kept.  <code>lf_fold()</code> does the same with
 case folding.</p>
-<p>In both modes text marked Latin-1, or in the native encoding, is read as the
-characters it holds and returned as UTF-8; text that is not valid UTF-8, or
-is marked as bytes, is an error of class <code>localefree_error_invalid_text</code>
-(base R also gives an error).</p>
+<p>In both modes text is read as the section "What text is" of <code><a href="lf_sort.html">lf_sort()</a></code>
+describes and returned as UTF-8; text that fails is an error of class
+<code>localefree_error_invalid_text</code> (base R also gives an error).</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

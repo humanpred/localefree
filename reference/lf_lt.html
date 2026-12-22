@@ -60,13 +60,13 @@ compares as <code>NA</code>.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">lf_lt</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span>, strict <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">lf_lt</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span>, <span class="va">...</span>, strict <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu">lf_le</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span>, strict <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="fu">lf_le</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span>, <span class="va">...</span>, strict <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu">lf_gt</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span>, strict <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="fu">lf_gt</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span>, <span class="va">...</span>, strict <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu">lf_ge</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span>, strict <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu">lf_ge</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span>, <span class="va">...</span>, strict <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -77,9 +77,20 @@ compares as <code>NA</code>.</p>
 <dd><p>Character vectors (any vectors with <code>strict = FALSE</code>).</p></dd>
 
 
+<dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
+<dd><p>Nothing: an argument here is an error, so that <code>strict</code> is given
+only by its full name.</p></dd>
+
+
 <dt id="arg-strict">strict<a class="anchor" aria-label="anchor" href="#arg-strict"></a></dt>
 <dd><p><code>TRUE</code> (the default) for the strict mode, <code>FALSE</code> for base R's
-behavior.  Give it by name.</p></dd>
+behavior.  It comes after <code>...</code> in every function, so it is given only by
+its full name.  A stray positional argument is never a change of mode: it
+is an error, but in <code><a href="lf_sort.html">lf_order()</a></code>, where it is one more key, and in
+<code><a href="lf_sort.html">lf_sort()</a></code>, where it is <code>na.last</code> as in base R.  With <code>strict = FALSE</code>
+the result is identical to base R's for every call base R accepts; a call
+base R rejects (an argument it does not take, for one) is rejected too,
+sometimes with the package's classed error in place of base R's own.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -91,8 +102,10 @@ behavior.  Give it by name.</p></dd>
 
 
 <p>Both arguments must be text (character vectors or <code><a href="localefree.html">localefree()</a></code> vectors);
-anything else is an error of class <code>localefree_error_type</code>, and a missing
-second argument one of class <code>localefree_error_argument</code>.</p>
+a logical vector of nothing but <code>NA</code> (such as a bare <code>NA</code>) is read as
+missing text, as <code>==</code> reads it.  Anything else is an error of class
+<code>localefree_error_type</code>, and a missing second argument one of class
+<code>localefree_error_argument</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="base-mode-strict-false-">Base mode (<code>strict = FALSE</code>)<a class="anchor" aria-label="anchor" href="#base-mode-strict-false-"></a></h2>
@@ -108,8 +121,9 @@ its own <code>Ops</code> or operator method take base R's own path at once; a
 character vector with a class that has no such method is compared as text.
 A data frame's own <code>Ops</code> method compares each column with base R's
 operator, so a data frame compared with text still follows the collation.</p>
-<p>In both modes text that is not valid UTF-8, or is marked as bytes, is an
-error of class <code>localefree_error_invalid_text</code>.</p>
+<p>In both modes text is read as the section "What text is" of <code><a href="lf_sort.html">lf_sort()</a></code>
+describes; text that fails is an error of class
+<code>localefree_error_invalid_text</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

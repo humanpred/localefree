@@ -68,7 +68,7 @@ lf_replacements(c("<", "max"))
 #> {
 #>     lf_lt(e1, e2, strict = FALSE)
 #> }
-#> <bytecode: 0x5621bd0d2e10>
+#> <bytecode: 0x55dc64549490>
 #> <environment: namespace:localefree>
 #> 
 #> $max
@@ -76,7 +76,7 @@ lf_replacements(c("<", "max"))
 #> {
 #>     lf_max(..., na.rm = na.rm, strict = FALSE)
 #> }
-#> <bytecode: 0x5621bd0c5ee8>
+#> <bytecode: 0x55dc6455d928>
 #> <environment: namespace:localefree>
 #> 
 ```

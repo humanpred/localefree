@@ -45,7 +45,16 @@ lf_median(
 - strict:
 
   `TRUE` (the default) for the strict mode, `FALSE` for base R's
-  behavior. Give it by name.
+  behavior. It comes after `...` in every function, so it is given only
+  by its full name. A stray positional argument is never a change of
+  mode: it is an error, but in
+  [`lf_order()`](https://humanpred.github.io/localefree/reference/lf_sort.md),
+  where it is one more key, and in
+  [`lf_sort()`](https://humanpred.github.io/localefree/reference/lf_sort.md),
+  where it is `na.last` as in base R. With `strict = FALSE` the result
+  is identical to base R's for every call base R accepts; a call base R
+  rejects (an argument it does not take, for one) is rejected too,
+  sometimes with the package's classed error in place of base R's own.
 
 - finite:
 
@@ -117,8 +126,10 @@ a date and text still follows the collation. For objects, `lf_pmin()`
 and `lf_pmax()` run base R's own loop with the comparison made
 locale-free. `even` is refused.
 
-In both modes text that is not valid UTF-8, or is marked as bytes, is an
-error of class `localefree_error_invalid_text`.
+In both modes text is read as the section "What text is" of
+[`lf_sort()`](https://humanpred.github.io/localefree/reference/lf_sort.md)
+describes; text that fails is an error of class
+`localefree_error_invalid_text`.
 
 ## See also
 

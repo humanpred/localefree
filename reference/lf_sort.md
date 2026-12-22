@@ -28,10 +28,11 @@ lf_rank(
   x,
   na.last = TRUE,
   ties.method = c("average", "first", "last", "random", "max", "min"),
+  ...,
   strict = TRUE
 )
 
-lf_xtfrm(x, strict = TRUE)
+lf_xtfrm(x, ..., strict = TRUE)
 ```
 
 ## Arguments
@@ -49,11 +50,20 @@ lf_xtfrm(x, strict = TRUE)
   For `lf_sort()`, `na.last` (both modes) and, with `strict = FALSE`,
   the other arguments of [`sort()`](https://rdrr.io/r/base/sort.html).
   For `lf_order()`, the keys, of one length, the first ordering first.
+  For `lf_rank()` and `lf_xtfrm()`, nothing: an argument here is an
+  error, so that `strict` is given only by its full name.
 
 - strict:
 
   `TRUE` (the default) for the strict mode, `FALSE` for base R's
-  behavior. Give it by name.
+  behavior. It comes after `...` in every function, so it is given only
+  by its full name. A stray positional argument is never a change of
+  mode: it is an error, but in `lf_order()`, where it is one more key,
+  and in `lf_sort()`, where it is `na.last` as in base R. With
+  `strict = FALSE` the result is identical to base R's for every call
+  base R accepts; a call base R rejects (an argument it does not take,
+  for one) is rejected too, sometimes with the package's classed error
+  in place of base R's own.
 
 - na.last:
 
@@ -91,7 +101,11 @@ vector) and refuse anything else with an error of class
 - `lf_order()` takes one or more keys: text by its bytes, and a number,
   a logical value, a date or a factor's codes as base R orders them
   (none of which depends on the locale). `decreasing` may give one value
-  for each key. `method` is refused.
+  for each key. `method` is refused. As in
+  [`order()`](https://rdrr.io/r/base/order.html), every argument before
+  `na.last` is a key: a logical vector is a key, and so is an argument
+  with any other name, `stri = FALSE` included; `strict` is matched only
+  by its full name.
 
 - `lf_rank()` returns the ranks, as
   [`rank()`](https://rdrr.io/r/base/rank.html) does; `na.last` also
@@ -111,19 +125,48 @@ values, dates, factors and every object with its own
 [`sort()`](https://rdrr.io/r/base/sort.html),
 [`xtfrm()`](https://rdrr.io/r/base/xtfrm.html) or comparison methods
 take base R's own path at once; a character vector with a class that has
-none of these methods is ordered as text. The differences from base R
-that remain: `method` does not change the order of text; `partial`
-sorting of text sorts it fully (which puts the elements at those
-positions in their place, as `partial` promises, and may place the
-others differently from base R); and text that is not valid UTF-8, or is
-marked as bytes, is an error of class `localefree_error_invalid_text`.
+none of these methods is ordered as text. `partial` sorting of text is
+base R's own partial sort, run on an integer key of the text, so its
+result, its errors and its handling of missing values are those of the
+running version of R; making the key ranks all of the text, so it costs
+about what a full sort costs, more than base R's partial sort. So does
+base-mode
+[`lf_median()`](https://humanpred.github.io/localefree/reference/lf_min.md),
+which sorts partially as
+[`median()`](https://rdrr.io/r/stats/median.html) does. The differences
+from base R that remain: `method` does not change the order of text, and
+text that is not valid UTF-8, or is marked as bytes, is an error of
+class `localefree_error_invalid_text`.
 [`lf_replacements()`](https://humanpred.github.io/localefree/reference/lf_replacements.md)
 returns these forms under base R's names.
 
-In both modes text marked Latin-1, or in the native encoding, is read as
-the characters it holds, and text that is not valid UTF-8, or is marked
-as bytes, is refused with an error of class
-`localefree_error_invalid_text`.
+## What text is
+
+Every function of the package reads text the same way, in both modes.
+Text marked UTF-8 must be valid UTF-8. Text marked Latin-1 is read as
+the characters it holds. Unmarked text is in the session's native
+encoding: in a UTF-8 session it must be valid UTF-8; in a C or POSIX
+session, whose native encoding is ASCII, it must be ASCII (a byte above
+0x7F has no meaning there, so it is refused rather than guessed at); in
+any other session it must be valid in that encoding, and is translated
+to UTF-8. Text marked as bytes is refused whatever it holds. Each check
+is made on the text's own bytes before it is translated. Text that fails
+is an error of class `localefree_error_invalid_text`, whose message
+lists the first five positions that fail and whose `positions` field
+holds all of them.
+
+Under a native encoding other than UTF-8, what is valid is what the
+platform's converter accepts: under Windows code page 1252 the byte 0x81
+becomes U+0081 and is accepted, as
+[`iconv()`](https://rdrr.io/r/base/iconv.html) translates it. Names are
+not text here: they are carried as they are and not checked.
+
+In strict mode a logical vector holding nothing but `NA` (R's untyped
+missing value, as a bare `NA` is) is missing text wherever text is
+taken, so `lf_min("a", NA)` is `NA`, and an empty logical vector
+([`logical()`](https://rdrr.io/r/base/logical.html)) is empty text;
+`NA_integer_`, `NA_real_` and a logical vector with a `TRUE` or `FALSE`
+in it are still not text.
 
 ## See also
 

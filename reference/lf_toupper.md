@@ -14,13 +14,13 @@ with the sharp s).
 ## Usage
 
 ``` r
-lf_toupper(x, strict = TRUE)
+lf_toupper(x, ..., strict = TRUE)
 
-lf_tolower(x, strict = TRUE)
+lf_tolower(x, ..., strict = TRUE)
 
-lf_casefold(x, upper = FALSE, strict = TRUE)
+lf_casefold(x, upper = FALSE, ..., strict = TRUE)
 
-lf_fold(x, strict = TRUE)
+lf_fold(x, ..., strict = TRUE)
 ```
 
 ## Arguments
@@ -33,10 +33,24 @@ lf_fold(x, strict = TRUE)
   [`as.character()`](https://rdrr.io/r/base/character.html) takes with
   `strict = FALSE`).
 
+- ...:
+
+  Nothing: an argument here is an error, so that `strict` is given only
+  by its full name.
+
 - strict:
 
   `TRUE` (the default) for the strict mode, `FALSE` for base R's
-  behavior. Give it by name.
+  behavior. It comes after `...` in every function, so it is given only
+  by its full name. A stray positional argument is never a change of
+  mode: it is an error, but in
+  [`lf_order()`](https://humanpred.github.io/localefree/reference/lf_sort.md),
+  where it is one more key, and in
+  [`lf_sort()`](https://humanpred.github.io/localefree/reference/lf_sort.md),
+  where it is `na.last` as in base R. With `strict = FALSE` the result
+  is identical to base R's for every call base R accepts; a call base R
+  rejects (an argument it does not take, for one) is rejected too,
+  sometimes with the package's classed error in place of base R's own.
 
 - upper:
 
@@ -106,9 +120,9 @@ factor gives its labels, a number its digits, `NULL` an empty character
 vector), and the attributes of character input are kept. `lf_fold()`
 does the same with case folding.
 
-In both modes text marked Latin-1, or in the native encoding, is read as
-the characters it holds and returned as UTF-8; text that is not valid
-UTF-8, or is marked as bytes, is an error of class
+In both modes text is read as the section "What text is" of
+[`lf_sort()`](https://humanpred.github.io/localefree/reference/lf_sort.md)
+describes and returned as UTF-8; text that fails is an error of class
 `localefree_error_invalid_text` (base R also gives an error).
 
 ## See also

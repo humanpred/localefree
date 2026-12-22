@@ -3,20 +3,21 @@
 Scans R source files for calls that change case by the session's locale
 or order text by the session's collation, and reports each with the
 reason. It reads the files with base R's parser (the parse data, not
-text matching), so a call in a comment or a string is not reported, and
-a name is found whether it is called, written in backticks, passed as a
-function (`lapply(x, toupper)`), named in
-[`do.call()`](https://rdrr.io/r/base/do.call.html), or, for the case
-functions, named in a string (`match.fun("toupper")`). Member access
-such as `x$sort` is not a call. A call qualified with another package's
-namespace (`mypkg::sort()`) is not reported.
+text matching), so a call in a comment, a roxygen `@examples` block or a
+string is not reported, and a name is found whether it is called,
+written in backticks or as a string (`"sort"(x)`), passed as a function
+(`lapply(x, toupper)`), named in
+[`do.call()`](https://rdrr.io/r/base/do.call.html), or named in a string
+(see below). Member access such as `x$sort` is not a call. A call
+qualified with another package's namespace (`mypkg::sort()`) is not
+reported.
 
 ## Usage
 
 ``` r
-find_locale_calls(path = ".", excuses = NULL)
+find_locale_calls(path = ".", excuses = NULL, rules = "case")
 
-expect_locale_free(path = ".", excuses = NULL)
+expect_locale_free(path = ".", excuses = NULL, rules = "case")
 ```
 
 ## Arguments
@@ -26,15 +27,21 @@ expect_locale_free(path = ".", excuses = NULL)
   The files to scan: the root of a package (a directory with a
   `DESCRIPTION` file and an `R` directory), whose `R/*.R` files are
   scanned and reported as `"R/<file>"`; another directory, whose `*.R`
-  files are scanned and reported by their names; or the paths of files,
-  reported as given.
+  files are scanned and reported by their names; or the paths of `.R`
+  files, reported as given, with forward slashes and without `./` steps.
 
 - excuses:
 
-  `NULL`, or a data frame with the character columns `file`, `fn`,
-  `call` and `reason` (see the section Excuses), as
+  `NULL`, or a data frame as
   [`locale_excuse()`](https://humanpred.github.io/localefree/reference/locale_excuse.md)
-  makes one.
+  makes one (the columns `file`, `fn`, `call` and `reason`, and `n`, 1
+  where it is missing).
+
+- rules:
+
+  The rule groups to look for: `"case"` (the default), any of `"case"`,
+  `"sort"`, `"factor"`, `"stringi"` and `"vctrs"`, or `"all"` (see the
+  section Rule groups).
 
 ## Value
 
@@ -48,59 +55,78 @@ returns the data frame invisibly.
 
 A `path` that does not exist is an error of class
 `localefree_error_path`, a directory without R files one of class
-`localefree_error_no_files`, a file R cannot parse one of class
-`localefree_error_parse`, and a malformed `excuses` one of class
-`localefree_error_excuses`.
+`localefree_error_no_files`, a file that is not an R file one of class
+`localefree_error_file_type`, a file that is not UTF-8 one of class
+`localefree_error_encoding`, a file R cannot parse one of class
+`localefree_error_parse`, a malformed `excuses` one of class
+`localefree_error_excuses`, and a bad `rules` one of class
+`localefree_error_rules`.
 
-## What is reported
+## Rule groups
 
-Reported always:
+`rules` selects the groups to look for. By default only `"case"` is
+looked for: calls that order text, make factors of it or collate it are
+**not** reported unless their groups are named. `rules = "all"` looks
+for every group, including any group a later version adds; a package can
+also adopt the groups one at a time by naming them.
 
-- [`toupper()`](https://rdrr.io/r/base/chartr.html),
+- `"case"` (the default):
+  [`toupper()`](https://rdrr.io/r/base/chartr.html),
   [`tolower()`](https://rdrr.io/r/base/chartr.html) and
-  [`casefold()`](https://rdrr.io/r/base/chartr.html): case follows the
-  session's locale (`LC_CTYPE`).
+  [`casefold()`](https://rdrr.io/r/base/chartr.html), whose case follows
+  the session's locale (`LC_CTYPE`), and stringi's case mappers
+  (`stri_trans_toupper()`, `stri_trans_tolower()`,
+  `stri_trans_totitle()`) unless the locale is a string that names one
+  (`locale =`, or the second argument of `stri_trans_toupper()` and
+  `stri_trans_tolower()`): stringi reads a missing locale, `""`,
+  `"root"` and `"und"` as its default locale, which is set from the
+  session's. A call of base R's case functions whose text is a literal
+  of ASCII letters other than `i` and `I` (`toupper("abc")`) is not
+  reported: those are the only ASCII letters a locale maps otherwise
+  (Turkish and Azeri map `i` to the dotted capital I and `I` to the
+  dotless i).
 
-- [`rank()`](https://rdrr.io/r/base/rank.html) and
-  [`xtfrm()`](https://rdrr.io/r/base/xtfrm.html): text is ranked by the
-  session's collation, and neither has a byte-order option.
+- `"sort"`: [`sort()`](https://rdrr.io/r/base/sort.html),
+  [`order()`](https://rdrr.io/r/base/order.html),
+  [`sort.int()`](https://rdrr.io/r/base/sort.html),
+  [`sort.list()`](https://rdrr.io/r/base/order.html) and
+  [`sort_by()`](https://rdrr.io/r/base/sort_by.html) (R 4.4 and later),
+  unless the radix method is written in the call (`method = "radix"`, a
+  prefix of it as [`match.arg()`](https://rdrr.io/r/base/match.arg.html)
+  reads it, or `c("radix")`): the radix method sorts text by its bytes.
+  [`rank()`](https://rdrr.io/r/base/rank.html) and
+  [`xtfrm()`](https://rdrr.io/r/base/xtfrm.html) always: neither has a
+  byte-order method.
 
-- [`as.factor()`](https://rdrr.io/r/base/factor.html) and
-  [`as.ordered()`](https://rdrr.io/r/base/factor.html): the levels of
-  text are sorted by the session's collation.
+- `"factor"`: [`factor()`](https://rdrr.io/r/base/factor.html) and
+  [`ordered()`](https://rdrr.io/r/base/factor.html) unless `levels` is
+  given (by name, or as the second argument), and
+  [`as.factor()`](https://rdrr.io/r/base/factor.html) and
+  [`as.ordered()`](https://rdrr.io/r/base/factor.html) always: the
+  levels of text are sorted by the session's collation.
 
-- [`vctrs::vec_sort()`](https://vctrs.r-lib.org/reference/vec_order.html)
+- `"stringi"`: stringi's collators (`stri_sort()`, `stri_order()`,
+  `stri_rank()`, `stri_cmp()`, `stri_compare()`, `stri_cmp_lt()`,
+  `stri_cmp_le()`, `stri_cmp_gt()`, `stri_cmp_ge()`) unless `locale =`
+  is a string that names a locale, for the same reason. A named locale
+  makes the result the same on every machine with the same ICU version.
+
+- `"vctrs"`:
+  [`vctrs::vec_sort()`](https://vctrs.r-lib.org/reference/vec_order.html)
   and
-  [`vctrs::vec_order()`](https://vctrs.r-lib.org/reference/vec_order.html):
-  vctrs orders text with base R's
+  [`vctrs::vec_order()`](https://vctrs.r-lib.org/reference/vec_order.html),
+  which order text with base R's
   [`order()`](https://rdrr.io/r/base/order.html), by the session's
   collation.
 
-Reported unless an argument makes the call locale-free:
-
-- [`sort()`](https://rdrr.io/r/base/sort.html),
-  [`order()`](https://rdrr.io/r/base/order.html),
-  [`sort.int()`](https://rdrr.io/r/base/sort.html) and
-  [`sort.list()`](https://rdrr.io/r/base/order.html), unless
-  `method = "radix"` is written in the call (the radix method sorts text
-  by its bytes).
-
-- [`factor()`](https://rdrr.io/r/base/factor.html) and
-  [`ordered()`](https://rdrr.io/r/base/factor.html), unless `levels` is
-  given (by name, or as the second argument).
-
-- stringi's case mappers (`stri_trans_toupper()`,
-  `stri_trans_tolower()`, `stri_trans_totitle()`) and collators
-  (`stri_sort()`, `stri_order()`, `stri_rank()`, `stri_cmp()`,
-  `stri_compare()`, `stri_cmp_lt()`, `stri_cmp_le()`, `stri_cmp_gt()`,
-  `stri_cmp_ge()`), unless `locale =` is a string that names a locale:
-  stringi reads a missing locale, `""`, `"root"` and `"und"` as its
-  default locale, which is set from the session's. A named locale makes
-  the result the same on every machine with the same ICU version.
-
-A name passed as a function, named in
-[`do.call()`](https://rdrr.io/r/base/do.call.html) or named in a string
-is reported in every case, since its arguments cannot be read.
+A name passed as a function, or named in
+[`do.call()`](https://rdrr.io/r/base/do.call.html), is reported whatever
+its arguments, since they cannot be read. A string that is exactly one
+of the names is reported anywhere for the case functions
+(`match.fun("toupper")`) and, for the others, whose names are common
+string values (`"sort"`, `"order"`), where it is an argument of a
+function that takes a function (`lapply(x, "sort")`,
+`match.fun("order")`, `get("rank")`).
 
 ## What cannot be judged from the source
 
@@ -137,12 +163,42 @@ or stringr's functions (which name the locale `"en"` by default).
 A call that is reported but does not depend on the locale
 ([`sort()`](https://rdrr.io/r/base/sort.html) of numbers, or a call in
 the definition of a locale-free helper) is excused by a row of
-`excuses`: the `file` as it is reported, the function `fn` that holds
-the call (the target of the top-level assignment that holds it, as `f`
-in `f <- function(x) ...`; `""` for a call in no assignment), the `call`
-(the function's name) and the `reason`. A row excuses every reported
-call of that name in that function. A row that excuses nothing is
-reported as a stale excuse, so the list cannot outlive the code.
+`excuses`, made with
+[`locale_excuse()`](https://humanpred.github.io/localefree/reference/locale_excuse.md):
+the `file` as it is reported, the function `fn` that holds the call, the
+`call` (the function's name), the `reason`, and `n`, how many calls of
+that name the function holds. While the function holds exactly `n` of
+them they are excused; when it holds more or fewer, every one is
+reported again, so a call added to an excused function is seen. A row
+that excuses nothing is reported as a stale excuse, so the list cannot
+outlive the code; a row for a function that no selected group looks for
+is ignored, and a row whose `call` is not a function the scanner looks
+for in any group (a misspelling) is an error.
+
+## Files
+
+Files are read as UTF-8; a file that is not is an error. A directory is
+not scanned recursively. Only `.R` and `.r` files are scanned; an R
+Markdown or Quarto document given by name is an error, as is a file
+holding a NUL byte. A file given more than once, under any spelling of
+its path (`a.R`, `./a.R`, `sub/../a.R`, an absolute path), is scanned
+once and reported under the spelling that comes first in the order
+given: two paths are one file when
+[`normalizePath()`](https://rdrr.io/r/base/normalizePath.html) returns
+the same path for both. Letter case is not folded: where a platform's
+[`normalizePath()`](https://rdrr.io/r/base/normalizePath.html) does not
+return the case the file has on disk, two case spellings of one file
+count as two files and its calls are reported twice, which is safer than
+taking two files for one. A file is reported by its path as given, with
+forward slashes and without `./` steps; `dir/../` is kept, since `dir`
+may be a link.
+
+An excuse names a file as the scan reports it, so it follows the
+spelling: an excuse for `a.R` does not match the file given as
+`sub/../a.R`, or given first by its absolute path. Scan a package the
+same way each time (its root, or its `R` directory). The result is in
+the byte order of the file names and then by line, whatever order the
+files were given in.
 
 ## See also
 
@@ -160,8 +216,27 @@ writeLines(c(
 ), file)
 find_locale_calls(file)
 #>                                 file line    fn    call
-#> 1 /tmp/RtmpSRuAUG/file1a0248e9ae28.R    1 label toupper
-#> 2 /tmp/RtmpSRuAUG/file1a0248e9ae28.R    2 ranks    sort
+#> 1 /tmp/RtmpZnaVU5/file18ac6d0530aa.R    1 label toupper
+#>                              code
+#> 1 label <- function(x) toupper(x)
+#>                                               why
+#> 1 changes case by the session's locale (LC_CTYPE)
+
+# Excuse a call that orders numbers.
+numeric <- locale_excuse(file, "ranks", "sort", "x is numeric")
+find_locale_calls(file, excuses = numeric, rules = "all")
+#>                                 file line    fn    call
+#> 1 /tmp/RtmpZnaVU5/file18ac6d0530aa.R    1 label toupper
+#>                              code
+#> 1 label <- function(x) toupper(x)
+#>                                               why
+#> 1 changes case by the session's locale (LC_CTYPE)
+
+# Every group, so the sort() calls too.
+find_locale_calls(file, rules = "all")
+#>                                 file line    fn    call
+#> 1 /tmp/RtmpZnaVU5/file18ac6d0530aa.R    1 label toupper
+#> 2 /tmp/RtmpZnaVU5/file18ac6d0530aa.R    2 ranks    sort
 #>                              code
 #> 1 label <- function(x) toupper(x)
 #> 2    ranks <- function(x) sort(x)
@@ -169,15 +244,7 @@ find_locale_calls(file)
 #> 1                  changes case by the session's locale (LC_CTYPE)
 #> 2 orders text by the session's collation unless `method = "radix"`
 
-# Excuse a call that orders numbers.
-find_locale_calls(file, excuses = locale_excuse(file, "ranks", "sort", "x is numeric"))
-#>                                 file line    fn    call
-#> 1 /tmp/RtmpSRuAUG/file1a0248e9ae28.R    1 label toupper
-#>                              code
-#> 1 label <- function(x) toupper(x)
-#>                                               why
-#> 1 changes case by the session's locale (LC_CTYPE)
-
 # In a package's tests:
 # expect_locale_free(testthat::test_path("..", ".."))
+# expect_locale_free(testthat::test_path("..", ".."), excuses, rules = "all")
 ```

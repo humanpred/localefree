@@ -56,8 +56,13 @@ class cannot disagree.</p>
     <p>A data frame with one row per call: <code>call</code> (the code, with <code>x</code> a
 <code>localefree</code> vector), <code>result</code> (one of the four above), <code>class_kept</code>
 (whether a text result is still a <code>localefree</code> vector; <code>NA</code> when the
-result is not text), <code>needs</code> (a package the call needs, <code>NA</code> for none)
-and <code>note</code>.</p>
+result is not text), <code>needs</code> (a package the call needs, <code>NA</code> for none),
+<code>note</code>, and two columns for the tests: <code>input</code>, the code of the
+<code>localefree</code> vector <code>x</code> the row is measured on where the usual one,
+<code>localefree(c("b", "B", "a"))</code>, cannot tell the byte order from the
+session's, and <code>bytes</code>, the code of what the byte order gives, which the
+result must equal ("keeps the byte order") or must not ("ignores the
+class"); <code>NA</code> where not needed.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -67,9 +72,10 @@ text with the collation <code>"C"</code>, whatever the session's collation.</p><
 locale changes it.</p></li>
 <li><p><code>"drops the class"</code>: the result is plain text; it holds the same text,
 but sorting it later follows the session's collation.</p></li>
-<li><p><code>"ignores the class"</code>: the function does not dispatch on class, and its
-result follows the session's locale or collation as it does for plain
-text.  Use the explicit functions or the replacements instead.</p></li>
+<li><p><code>"ignores the class"</code>: the function does not dispatch on class, and gives
+what it gives for plain text: an order or a case that follows the
+session's locale or collation, or the function's own named locale.  Use
+the package's functions instead.</p></li>
 </ul></div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -82,19 +88,29 @@ text.  Use the explicit functions or the replacements instead.</p></li>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">limits</span> <span class="op">&lt;-</span> <span class="fu">localefree_limits</span><span class="op">(</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">limits</span><span class="op">[</span><span class="va">limits</span><span class="op">$</span><span class="va">result</span> <span class="op">==</span> <span class="st">"ignores the class"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"call"</span>, <span class="st">"note"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                                                                                  call</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 39                                                                         toupper(x)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 40                                                                        sort.int(x)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 41                                                                       sort.list(x)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 42                                                                     is.unsorted(x)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 43 merge(data.frame(k = x, v = seq_along(x)), data.frame(k = c("a", "B"), w = 1:2))$k</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 44                                                  grepl("A", x, ignore.case = TRUE)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>                                                                                        note</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 39 also `tolower()` and `casefold()`: case follows the session's locale; use `lf_toupper()`</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 40                                                              use `sort()` or `lf_sort()`</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 41                                                            use `order()` or `lf_order()`</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 42                                                           use `is.unsorted(lf_xtfrm(x))`</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 43                      `merge()` orders its rows with `sort.list()`; order them afterwards</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 44            also `sub()` and `gsub()`: matching without case follows the session's locale</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 9                                                                         max("a", x)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10                                                                        min("a", x)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 11                                                                      range("a", x)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 52                                                                         toupper(x)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 53                                                               stringr::str_sort(x)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 54                                               stringi::stri_sort(x, locale = "en")</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 55                                                                        sort.int(x)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 56                                                                       sort.list(x)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 57                                                                     is.unsorted(x)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 58 merge(data.frame(k = x, v = seq_along(x)), data.frame(k = c("a", "B"), w = 1:2))$k</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 59                                                  grepl("A", x, ignore.case = TRUE)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>                                                                                                 note</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 9  `min()`, `max()` and `range()` dispatch on their first argument; put `x` first, or use `lf_max()`</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10                                                                                                  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 11                                                                                                  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 52          also `tolower()` and `casefold()`: case follows the session's locale; use `lf_toupper()`</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 53                          ICU's "en" order, the function's own locale; also `stringr::str_order()`</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 54                                                                                  ICU's "en" order</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 55                                                                       use `sort()` or `lf_sort()`</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 56                                                                     use `order()` or `lf_order()`</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 57                                                                    use `is.unsorted(lf_xtfrm(x))`</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 58                               `merge()` orders its rows with `sort.list()`; order them afterwards</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 59                     also `sub()` and `gsub()`: matching without case follows the session's locale</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

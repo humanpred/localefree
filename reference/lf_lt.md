@@ -12,13 +12,13 @@ R's. A missing value compares as `NA`.
 ## Usage
 
 ``` r
-lf_lt(e1, e2, strict = TRUE)
+lf_lt(e1, e2, ..., strict = TRUE)
 
-lf_le(e1, e2, strict = TRUE)
+lf_le(e1, e2, ..., strict = TRUE)
 
-lf_gt(e1, e2, strict = TRUE)
+lf_gt(e1, e2, ..., strict = TRUE)
 
-lf_ge(e1, e2, strict = TRUE)
+lf_ge(e1, e2, ..., strict = TRUE)
 ```
 
 ## Arguments
@@ -27,10 +27,24 @@ lf_ge(e1, e2, strict = TRUE)
 
   Character vectors (any vectors with `strict = FALSE`).
 
+- ...:
+
+  Nothing: an argument here is an error, so that `strict` is given only
+  by its full name.
+
 - strict:
 
   `TRUE` (the default) for the strict mode, `FALSE` for base R's
-  behavior. Give it by name.
+  behavior. It comes after `...` in every function, so it is given only
+  by its full name. A stray positional argument is never a change of
+  mode: it is an error, but in
+  [`lf_order()`](https://humanpred.github.io/localefree/reference/lf_sort.md),
+  where it is one more key, and in
+  [`lf_sort()`](https://humanpred.github.io/localefree/reference/lf_sort.md),
+  where it is `na.last` as in base R. With `strict = FALSE` the result
+  is identical to base R's for every call base R accepts; a call base R
+  rejects (an argument it does not take, for one) is rejected too,
+  sometimes with the package's classed error in place of base R's own.
 
 ## Value
 
@@ -40,8 +54,10 @@ A logical vector, with the attributes base R gives it.
 
 Both arguments must be text (character vectors or
 [`localefree()`](https://humanpred.github.io/localefree/reference/localefree.md)
-vectors); anything else is an error of class `localefree_error_type`,
-and a missing second argument one of class `localefree_error_argument`.
+vectors); a logical vector of nothing but `NA` (such as a bare `NA`) is
+read as missing text, as `==` reads it. Anything else is an error of
+class `localefree_error_type`, and a missing second argument one of
+class `localefree_error_argument`.
 
 ## Base mode (`strict = FALSE`)
 
@@ -57,8 +73,10 @@ that has no such method is compared as text. A data frame's own `Ops`
 method compares each column with base R's operator, so a data frame
 compared with text still follows the collation.
 
-In both modes text that is not valid UTF-8, or is marked as bytes, is an
-error of class `localefree_error_invalid_text`.
+In both modes text is read as the section "What text is" of
+[`lf_sort()`](https://humanpred.github.io/localefree/reference/lf_sort.md)
+describes; text that fails is an error of class
+`localefree_error_invalid_text`.
 
 ## See also
 

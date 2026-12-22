@@ -76,7 +76,13 @@ by the order of its UTF-8 bytes, which is the same on every machine.</p>
 
 <dt id="arg-strict">strict<a class="anchor" aria-label="anchor" href="#arg-strict"></a></dt>
 <dd><p><code>TRUE</code> (the default) for the strict mode, <code>FALSE</code> for base R's
-behavior.  Give it by name.</p></dd>
+behavior.  It comes after <code>...</code> in every function, so it is given only by
+its full name.  A stray positional argument is never a change of mode: it
+is an error, but in <code><a href="lf_sort.html">lf_order()</a></code>, where it is one more key, and in
+<code><a href="lf_sort.html">lf_sort()</a></code>, where it is <code>na.last</code> as in base R.  With <code>strict = FALSE</code>
+the result is identical to base R's for every call base R accepts; a call
+base R rejects (an argument it does not take, for one) is rejected too,
+sometimes with the package's classed error in place of base R's own.</p></dd>
 
 
 <dt id="arg-finite">finite<a class="anchor" aria-label="anchor" href="#arg-finite"></a></dt>
@@ -137,8 +143,9 @@ function (<code>Summary</code> or the function; <code><a href="https://rdrr.io/r
 function, so <code><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max()</a></code> of a date and text still follows the collation.  For
 objects, <code>lf_pmin()</code> and <code>lf_pmax()</code> run base R's own loop with the
 comparison made locale-free.  <code>even</code> is refused.</p>
-<p>In both modes text that is not valid UTF-8, or is marked as bytes, is an
-error of class <code>localefree_error_invalid_text</code>.</p>
+<p>In both modes text is read as the section "What text is" of <code><a href="lf_sort.html">lf_sort()</a></code>
+describes; text that fails is an error of class
+<code>localefree_error_invalid_text</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
