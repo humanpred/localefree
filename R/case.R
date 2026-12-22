@@ -149,9 +149,26 @@ case_apply <- function(x, f, strict, call = rlang::caller_env()) {
   out
 }
 
-# `f()` of each distinct value of the character vector `x`, NA kept.
+# `f()` of each distinct value of the character vector `x`, NA kept.  stringi's
+# case mappers drop one leading U+FEFF, as a byte-order mark, so the run of
+# U+FEFF a value starts with is taken off before mapping and put back after.
+# U+FEFF is case-ignorable, so taking it off changes no other character's
+# mapping.
 case_map_text <- function(x, f, call) {
   text <- utf8_text(x, call = call)
   distinct <- unique(text[!is.na(text)])
-  f(distinct)[match(text, distinct)]
+  lead <- leading_feff(distinct)
+  rest <- substring(distinct, lead + 1L)
+  paste0(strrep("\ufeff", lead), f(rest))[match(text, distinct)]
+}
+
+# The number of U+FEFF each value of the UTF-8 character vector `x` starts with.
+leading_feff <- function(x) {
+  n <- integer(length(x))
+  starts <- which(startsWith(x, "\ufeff"))
+  for (i in starts) {
+    code <- utf8ToInt(x[[i]])
+    n[[i]] <- match(FALSE, code == 0xFEFFL, nomatch = length(code) + 1L) - 1L
+  }
+  n
 }
