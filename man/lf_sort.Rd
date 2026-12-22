@@ -123,10 +123,16 @@ the text's own bytes before it is translated.  Text that fails is an error
 of class \code{localefree_error_invalid_text}, whose message lists the first five
 positions that fail and whose \code{positions} field holds all of them.
 
+Under a native encoding other than UTF-8, what is valid is what the
+platform's converter accepts: under Windows code page 1252 the byte 0x81
+becomes U+0081 and is accepted, as \code{iconv()} translates it.  Names are not
+text here: they are carried as they are and not checked.
+
 In strict mode a logical vector holding nothing but \code{NA} (R's untyped
 missing value, as a bare \code{NA} is) is missing text wherever text is taken, so
-\code{lf_min("a", NA)} is \code{NA}; \code{NA_integer_}, \code{NA_real_} and a logical vector
-with a \code{TRUE} or \code{FALSE} in it are still not text.
+\code{lf_min("a", NA)} is \code{NA}, and an empty logical vector (\code{logical()}) is
+empty text; \code{NA_integer_}, \code{NA_real_} and a logical vector with a \code{TRUE} or
+\code{FALSE} in it are still not text.
 }
 
 \examples{

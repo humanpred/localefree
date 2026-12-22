@@ -79,3 +79,20 @@ test_that("in a session whose native encoding is not UTF-8, unmarked text must b
   expect_identical(Encoding(utf8_text(hiragana_a)), "UTF-8")
   expect_identical(lf_sort(c(hiragana_a, "a")), c("a", hiragana_a))
 })
+
+test_that("in a C session a lone byte above 0x7F is refused with the positions", {
+  local_ctype(c("C", "POSIX"))
+  bytes <- c(rawToChar(as.raw(0x80)), "ok", rawToChar(as.raw(0xff)), rawToChar(as.raw(c(0x61, 0x80))))
+  err <- expect_error(utf8_text(bytes), class = "localefree_error_invalid_text")
+  expect_identical(err$positions, c(1L, 3L, 4L))
+  # Asked directly, iconv() stops on such a byte on some platforms and returns
+  # NA on others; either way the string is not text.
+  expect_identical(native_to_utf8(c("a", rawToChar(as.raw(0x80)))), c("a", NA))
+})
+
+test_that("a string iconv() stops on is refused like one it cannot translate", {
+  expect_identical(native_to_utf8_one(rawToChar(as.raw(0x61))), "a")
+  expect_identical(na_text(simpleError("x")), NA_character_)
+  local_ctype(c("Japanese_Japan.932", "ja_JP.SJIS", "ja_JP.sjis"), required = "LOCALEFREE_REQUIRE_NATIVE_LOCALE")
+  expect_identical(native_to_utf8(c("a", rawToChar(as.raw(c(0x82, 0xa0))))), c("a", "\u3042"))
+})

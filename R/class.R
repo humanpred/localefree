@@ -65,7 +65,9 @@
 #'   character vector, a factor (its labels) or a `localefree` vector.  For
 #'   `is_localefree()`, anything.
 #' @returns `localefree()` and `as_localefree()`: a `localefree` vector, with
-#'   the names of `x`.  Anything else is an error of class
+#'   the names of `x`.  A logical vector holding nothing but `NA`, or empty, is
+#'   missing or empty text (see the section "What text is" of [lf_sort()]).
+#'   Anything else that is not text is an error of class
 #'   `localefree_error_type`, and text that is not valid UTF-8, or is marked as
 #'   bytes, an error of class `localefree_error_invalid_text`.
 #'   `is_localefree()`: `TRUE` or `FALSE`.

@@ -159,3 +159,8 @@ missing_integer_arg <- function(arg) {
   attributes(out) <- attributes(arg)
   out
 }
+
+# An empty logical argument as an empty character vector.
+empty_logical_as_text <- function(arg) {
+  if (is.logical(arg) && length(arg) == 0L) character() else arg
+}

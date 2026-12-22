@@ -39,17 +39,39 @@ utf8_text <- function(x, arg = "x", call = rlang::caller_env()) {
   # session the native encoding is ASCII, so any other byte is refused; in any
   # other, the text must be valid in it, as iconv() judges it.
   native <- unmarked & !as_is
+  if (Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")) {
+    # The ASCII test comes first: some iconv() builds stop with an error on a
+    # lone byte above 0x7F instead of returning NA.
+    bad[native] <- grepl("[\\x80-\\xff]", x[native], perl = TRUE, useBytes = TRUE)
+    native <- native & !bad
+  }
   if (any(native)) {
-    converted <- iconv(x[native], "", "UTF-8")
-    ascii_only <- Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")
-    non_ascii <- if (ascii_only) grepl("[\\x80-\\xff]", x[native], perl = TRUE, useBytes = TRUE) else FALSE
-    bad[native] <- is.na(converted) | non_ascii | !validUTF8(converted)
+    converted <- native_to_utf8(x[native])
+    bad[native] <- is.na(converted) | !validUTF8(converted)
     out[native] <- converted
   }
   if (any(bad)) {
     abort_invalid_text(which(bad), arg, call)
   }
   out
+}
+
+# Unmarked strings in the native encoding translated to UTF-8 by iconv(), NA
+# for a string iconv() cannot translate, also where it stops with an error.
+native_to_utf8 <- function(x) {
+  converted <- try(iconv(x, "", "UTF-8"), silent = TRUE)
+  if (inherits(converted, "try-error")) {
+    converted <- vapply(x, native_to_utf8_one, character(1L), USE.NAMES = FALSE)
+  }
+  converted
+}
+
+native_to_utf8_one <- function(string) {
+  tryCatch(iconv(string, "", "UTF-8"), error = na_text)
+}
+
+na_text <- function(error) {
+  NA_character_
 }
 
 abort_invalid_text <- function(bad, arg, call) {

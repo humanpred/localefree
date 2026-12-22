@@ -190,3 +190,43 @@ test_that("a call base R rejects is rejected in base mode too", {
   # Where base R raises its own error for an argument it does not take, so does base mode.
   expect_identical(outcome(lf_sort(c("b", "a"), foo = 1, strict = FALSE)), outcome(sort(c("b", "a"), foo = 1)))
 })
+
+test_that("an empty logical vector is empty text in every strict function", {
+  calls <- list(
+    lf_sort = list(logical()), lf_order = list(logical()), lf_rank = list(logical()), lf_xtfrm = list(logical()),
+    lf_lt = list(logical(), "a"), lf_le = list(logical(), "a"), lf_gt = list("a", logical()),
+    lf_ge = list(logical(), logical()), lf_min = list("a", logical()), lf_max = list(logical(), "b"),
+    lf_range = list(logical(), "b"), lf_pmin = list(logical(), "a"), lf_pmax = list("a", logical()),
+    lf_median = list(c(logical(), NA)), lf_toupper = list(logical()), lf_tolower = list(logical()),
+    lf_casefold = list(logical()), lf_fold = list(logical()), localefree = list(logical()),
+    as_localefree = list(logical())
+  )
+  exported <- setdiff(grep("^lf_", getNamespaceExports("localefree"), value = TRUE), "lf_replacements")
+  expect_setequal(setdiff(names(calls), c("localefree", "as_localefree")), exported)
+  for (name in names(calls)) {
+    fun <- get(name, envir = asNamespace("localefree"))
+    args <- calls[[name]]
+    as_text <- lapply(args, empty_logical_as_text)
+    expect_identical(outcome(do.call(fun, args)), outcome(do.call(fun, as_text)), info = name)
+  }
+  # Known answers, so the comparison cannot pass on a wrong answer for text.
+  expect_identical(lf_sort(logical()), character())
+  expect_identical(lf_toupper(logical()), character())
+  expect_identical(lf_lt(logical(), "a"), logical())
+  expect_identical(lf_max(logical(), "b"), "b")
+  expect_identical(localefree(logical()), localefree())
+})
+
+test_that("a logical NA has known answers, not only the answers of NA_character_", {
+  expect_identical(lf_sort(c(NA, NA), na.last = TRUE), c(NA_character_, NA_character_))
+  expect_identical(lf_rank(NA, na.last = "keep"), NA_real_)
+  expect_identical(lf_xtfrm(c(p = NA)), NA_integer_)
+  expect_identical(lf_lt(c(p = NA), "a"), c(p = NA))
+  expect_identical(lf_min("b", NA, na.rm = TRUE), "b")
+  expect_error(lf_max(NA, na.rm = TRUE), class = "localefree_error_empty")
+  expect_identical(lf_pmax(c("a", "b"), NA), c(NA_character_, NA_character_))
+  expect_identical(lf_median(c(NA, NA)), NA_character_)
+  expect_identical(lf_toupper(c(p = NA)), c(p = NA_character_))
+  expect_identical(localefree(NA), localefree(NA_character_))
+  expect_identical(vctrs::vec_data(localefree(NA)), NA_character_)
+})

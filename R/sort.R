@@ -57,10 +57,16 @@
 #' of class `localefree_error_invalid_text`, whose message lists the first five
 #' positions that fail and whose `positions` field holds all of them.
 #'
+#' Under a native encoding other than UTF-8, what is valid is what the
+#' platform's converter accepts: under Windows code page 1252 the byte 0x81
+#' becomes U+0081 and is accepted, as `iconv()` translates it.  Names are not
+#' text here: they are carried as they are and not checked.
+#'
 #' In strict mode a logical vector holding nothing but `NA` (R's untyped
 #' missing value, as a bare `NA` is) is missing text wherever text is taken, so
-#' `lf_min("a", NA)` is `NA`; `NA_integer_`, `NA_real_` and a logical vector
-#' with a `TRUE` or `FALSE` in it are still not text.
+#' `lf_min("a", NA)` is `NA`, and an empty logical vector (`logical()`) is
+#' empty text; `NA_integer_`, `NA_real_` and a logical vector with a `TRUE` or
+#' `FALSE` in it are still not text.
 #'
 #' @param x A character vector (any vector with `strict = FALSE`).
 #' @param ... For `lf_sort()`, `na.last` (both modes) and, with

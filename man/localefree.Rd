@@ -19,7 +19,9 @@ character vector, a factor (its labels) or a \code{localefree} vector.  For
 }
 \value{
 \code{localefree()} and \code{as_localefree()}: a \code{localefree} vector, with
-the names of \code{x}.  Anything else is an error of class
+the names of \code{x}.  A logical vector holding nothing but \code{NA}, or empty, is
+missing or empty text (see the section "What text is" of \code{\link[=lf_sort]{lf_sort()}}).
+Anything else that is not text is an error of class
 \code{localefree_error_type}, and text that is not valid UTF-8, or is marked as
 bytes, an error of class \code{localefree_error_invalid_text}.
 \code{is_localefree()}: \code{TRUE} or \code{FALSE}.
