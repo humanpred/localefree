@@ -116,7 +116,7 @@ rest).\tabular{llll}{
    \code{dplyr::if_else(c(TRUE, FALSE, TRUE), "z", x)} \tab no locale involved \tab yes \tab  \cr
    \code{dplyr::bind_rows(data.frame(k = "z"), data.frame(k = x))$k} \tab no locale involved \tab yes \tab  \cr
    \code{match("a", x)} \tab no locale involved \tab  \tab also \code{\%in\%} \cr
-   \code{intersect(x, c("a", "B"))} \tab no locale involved \tab yes \tab also \code{setdiff()}; R 4.1 drops the class here, later versions keep it \cr
+   \code{intersect(x, c("a", "B"))} \tab no locale involved \tab yes \tab also \code{setdiff()}; R before 4.5.0 drops the class here, R 4.5.0 and later keep it \cr
    \code{setdiff(x, "a")} \tab no locale involved \tab yes \tab  \cr
    \code{local({ f <- tempfile(); saveRDS(x, f); readRDS(f) })} \tab no locale involved \tab yes \tab  \cr
    \code{eval(str2lang(paste(deparse(x), collapse = "")))} \tab no locale involved \tab yes \tab \code{dput()} and \code{dget()} \cr

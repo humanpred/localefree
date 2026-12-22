@@ -9,11 +9,13 @@ name: R-CMD-check.yaml
 
 permissions: read-all
 
-# A newer push to the same branch or pull request cancels the run it supersedes,
-# so a branch with a pull request does not run the matrix twice to the end.
+# A newer run for the same ref (a branch, or a pull request's merge ref)
+# cancels the one it supersedes, except on main, where every push is checked to
+# the end.  A push and a pull request are different refs, so a branch with a
+# pull request still runs once for each.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   R-CMD-check:
@@ -26,10 +28,12 @@ jobs:
       matrix:
         config:
           - {os: macos-latest,   r: 'release'}
-          - {os: windows-latest, r: 'release', stringi_locale: true, native_locale: true}
+          - {os: windows-latest, r: 'release', stringi_locale: true, native_locale: true, collation: true}
           - {os: ubuntu-latest,  r: 'devel', http-user-agent: 'release'}
-          - {os: ubuntu-latest,  r: 'release', locales: true, stringi_locale: true}
+          - {os: ubuntu-latest,  r: 'release', locales: true, stringi_locale: true, collation: true}
           - {os: ubuntu-latest,  r: 'oldrel-1'}
+          # Below R 4.5.0, where intersect() and setdiff() drop a class.
+          - {os: ubuntu-latest,  r: '4.4'}
           # The floor in DESCRIPTION.
           - {os: ubuntu-latest,  r: '4.1'}
 
@@ -48,6 +52,9 @@ jobs:
       # Where a session whose native encoding is not UTF-8 can be set (Windows,
       # code page 932), the tests of such sessions fail rather than skip.
       LOCALEFREE_REQUIRE_NATIVE_LOCALE: ${{ matrix.config.native_locale && 'true' || 'false' }}
+      # Where a collation that orders text otherwise than by bytes can be set,
+      # the test of the limits table fails rather than skips without one.
+      LOCALEFREE_REQUIRE_COLLATION: ${{ matrix.config.collation && 'true' || 'false' }}
 
     steps:
       - uses: actions/checkout@v6

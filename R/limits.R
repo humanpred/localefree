@@ -87,7 +87,7 @@ localefree_limits <- function() {
     limit_row('match("a", x)', "no locale involved", NA, note = "also `%in%`"),
     limit_row(
       'intersect(x, c("a", "B"))', "no locale involved", set_keeps_class(),
-      note = "also `setdiff()`; R 4.1 drops the class here, later versions keep it"
+      note = "also `setdiff()`; R before 4.5.0 drops the class here, R 4.5.0 and later keep it"
     ),
     limit_row('setdiff(x, "a")', "no locale involved", set_keeps_class()),
     limit_row("local({ f <- tempfile(); saveRDS(x, f); readRDS(f) })", "no locale involved", TRUE),
@@ -157,10 +157,11 @@ localefree_limits <- function() {
 }
 
 # Whether base R's intersect() and setdiff() keep the class of their first
-# argument: measured as kept on R 4.5 and 4.6 and dropped on R 4.1; the
-# version that changed it is taken to be 4.2.0.
+# argument: R 4.5.0's NEWS says the set operations stopped applying
+# as.vector() to operands of the same kind; measured as dropped on R 4.1 and
+# kept on R 4.5 and 4.6.
 set_keeps_class <- function() {
-  getRversion() >= "4.2.0"
+  getRversion() >= "4.5.0"
 }
 
 limit_row <- function(call, result, class_kept, needs = NA_character_, note = "", input = NA_character_,

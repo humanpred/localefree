@@ -34,6 +34,9 @@ limits_proven_elsewhere <- c(
 
 test_that("every row of localefree_limits() is what the class does", {
   collation <- differing_collation()
+  if (is.null(collation) && identical(Sys.getenv("LOCALEFREE_REQUIRE_COLLATION"), "true")) {
+    fail("LOCALEFREE_REQUIRE_COLLATION is true, but no collation here orders text otherwise than by bytes")
+  }
   skip_if(is.null(collation), "no collation here orders text otherwise than by bytes")
   limits <- localefree_limits()
   undecided <- character()
