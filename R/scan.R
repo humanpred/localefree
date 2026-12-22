@@ -402,8 +402,11 @@ file_label <- function(path) {
 # folded on Windows and macOS, whose file systems ignore letter case by
 # default (lf_fold(), so that no locale decides it).
 file_identity <- function(path) {
-  resolved <- normalizePath(path, winslash = "/", mustWork = TRUE)
-  if (Sys.info()[["sysname"]] %in% c("Windows", "Darwin")) lf_fold(resolved) else resolved
+  identity <- normalizePath(path, winslash = "/", mustWork = TRUE)
+  if (Sys.info()[["sysname"]] %in% c("Windows", "Darwin")) {
+    identity <- lf_fold(identity)
+  }
+  identity
 }
 
 empty_flags <- function() {
