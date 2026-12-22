@@ -8,7 +8,9 @@ locale_excuse(file, fn, call, reason, n = 1L)
 }
 \arguments{
 \item{file}{The file, as \code{\link[=find_locale_calls]{find_locale_calls()}} reports it (\code{./a.R} and
-\code{a.R} are the same file).}
+\code{a.R} are the same file).  The report follows the spelling of the path
+the scan was given, so an excuse matches only a scan given the file the
+same way (see the section Files of \code{\link[=find_locale_calls]{find_locale_calls()}}).}
 
 \item{fn}{The function that holds the call, as \code{\link[=find_locale_calls]{find_locale_calls()}}
 reports it (see the section below).}

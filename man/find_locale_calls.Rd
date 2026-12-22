@@ -136,12 +136,19 @@ Files are read as UTF-8; a file that is not is an error.  A directory is not
 scanned recursively.  Only \code{.R} and \code{.r} files are scanned; an R Markdown or
 Quarto document given by name is an error, as is a file holding a NUL
 byte.  A file given more than once, under any spelling of its path (\code{a.R},
-\code{./a.R}, \code{sub/../a.R}, an absolute path, or other letter case where the
-file system ignores it), is scanned once and reported under the first
-spelling given: two paths are one file when \code{\link[=normalizePath]{normalizePath()}} resolves them
-to one path (compared without regard to letter case on Windows and macOS).
+\code{./a.R}, \code{sub/../a.R}, an absolute path), is scanned once and reported
+under the spelling that comes first in the order given: two paths are one
+file when \code{\link[=normalizePath]{normalizePath()}} returns the same path for both.  Letter case is
+not folded: where a platform's \code{normalizePath()} does not return the case
+the file has on disk, two case spellings of one file count as two files and
+its calls are reported twice, which is safer than taking two files for one.
 A file is reported by its path as given, with forward slashes and without
-\verb{./} steps; \verb{dir/../} is kept, since \code{dir} may be a link.  The result is in
+\verb{./} steps; \verb{dir/../} is kept, since \code{dir} may be a link.
+
+An excuse names a file as the scan reports it, so it follows the spelling:
+an excuse for \code{a.R} does not match the file given as \code{sub/../a.R}, or given
+first by its absolute path.  Scan a package the same way each time (its
+root, or its \code{R} directory).  The result is in
 the byte order of the file names and then by line, whatever order the files
 were given in.
 }

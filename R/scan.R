@@ -85,12 +85,19 @@
 #' scanned recursively.  Only `.R` and `.r` files are scanned; an R Markdown or
 #' Quarto document given by name is an error, as is a file holding a NUL
 #' byte.  A file given more than once, under any spelling of its path (`a.R`,
-#' `./a.R`, `sub/../a.R`, an absolute path, or other letter case where the
-#' file system ignores it), is scanned once and reported under the first
-#' spelling given: two paths are one file when [normalizePath()] resolves them
-#' to one path (compared without regard to letter case on Windows and macOS).
+#' `./a.R`, `sub/../a.R`, an absolute path), is scanned once and reported
+#' under the spelling that comes first in the order given: two paths are one
+#' file when [normalizePath()] returns the same path for both.  Letter case is
+#' not folded: where a platform's `normalizePath()` does not return the case
+#' the file has on disk, two case spellings of one file count as two files and
+#' its calls are reported twice, which is safer than taking two files for one.
 #' A file is reported by its path as given, with forward slashes and without
-#' `./` steps; `dir/../` is kept, since `dir` may be a link.  The result is in
+#' `./` steps; `dir/../` is kept, since `dir` may be a link.
+#'
+#' An excuse names a file as the scan reports it, so it follows the spelling:
+#' an excuse for `a.R` does not match the file given as `sub/../a.R`, or given
+#' first by its absolute path.  Scan a package the same way each time (its
+#' root, or its `R` directory).  The result is in
 #' the byte order of the file names and then by line, whatever order the files
 #' were given in.
 #'
@@ -213,7 +220,9 @@ expect_locale_free <- function(path = ".", excuses = NULL, rules = "case") {
 #' excuse it precisely.
 #'
 #' @param file The file, as [find_locale_calls()] reports it (`./a.R` and
-#'   `a.R` are the same file).
+#'   `a.R` are the same file).  The report follows the spelling of the path
+#'   the scan was given, so an excuse matches only a scan given the file the
+#'   same way (see the section Files of [find_locale_calls()]).
 #' @param fn The function that holds the call, as [find_locale_calls()]
 #'   reports it (see the section below).
 #' @param call The name of the function called (`"sort"`, `"toupper"`).
@@ -375,9 +384,8 @@ scan_targets <- function(path, call = rlang::caller_env()) {
       call = call
     )
   }
-  # One file under two spellings is scanned once, under the first: files are
-  # the same when normalizePath() resolves them to one path, letter case
-  # aside where the file system ignores it.
+  # One file under two spellings is scanned once, under the first given:
+  # files are the same when normalizePath() resolves them to one path.
   keep <- !duplicated(file_identity(path))
   data.frame(path = path[keep], file = file_label(path[keep]))
 }
@@ -398,15 +406,12 @@ file_label <- function(path) {
   }
 }
 
-# What makes two paths one file: the path normalizePath() resolves, case
-# folded on Windows and macOS, whose file systems ignore letter case by
-# default (lf_fold(), so that no locale decides it).
+# What makes two paths one file: the same path from normalizePath(), compared
+# as it is.  No case is folded: a file system may hold two names that a fold
+# makes equal ("ss.R" and the sharp s), and missing one of two files is worse
+# than reporting one file's calls twice.
 file_identity <- function(path) {
-  identity <- normalizePath(path, winslash = "/", mustWork = TRUE)
-  if (Sys.info()[["sysname"]] %in% c("Windows", "Darwin")) {
-    identity <- lf_fold(identity)
-  }
-  identity
+  normalizePath(path, winslash = "/", mustWork = TRUE)
 }
 
 empty_flags <- function() {

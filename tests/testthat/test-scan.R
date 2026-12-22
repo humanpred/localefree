@@ -450,8 +450,9 @@ test_that("one file under two spellings is scanned once, under the first spellin
   )
   # A dir/../ step is kept in the label: dir may be a link.
   expect_identical(file_label(c("sub/../a.R", "./x/./a.R")), c("sub/../a.R", "x/a.R"))
-  # On a file system that ignores letter case, A.R is a.R.
-  if (Sys.info()[["sysname"]] %in% c("Windows", "Darwin")) {
+  # On Windows, normalizePath() returns the case the file has on disk, so A.R
+  # is a.R; elsewhere two case spellings may count as two files, as documented.
+  if (Sys.info()[["sysname"]] == "Windows") {
     expect_identical(find_locale_calls(c("a.R", "A.R"), rules = "all")$file, c("a.R", "a.R"))
   }
 })
@@ -468,4 +469,22 @@ test_that("a subdirectory named like an R file is not a file", {
   root <- scan_fixture("f <- function(x) toupper(x)")
   dir.create(file.path(root, "x.R"))
   expect_identical(find_locale_calls(root)$file, "a.R")
+})
+
+test_that("two files whose names a case fold makes equal are both scanned", {
+  root <- withr::local_tempdir()
+  writeLines("f <- function(x) tolower(x)", file.path(root, "ss.R"))
+  sharp <- file.path(root, "\u00df.R")
+  writeLines("g <- function(x) toupper(x)", sharp)
+  skip_if(!file.exists(sharp) || length(list.files(root)) < 2L, "this file system cannot hold both names")
+  withr::local_dir(root)
+  found <- find_locale_calls(c("ss.R", "\u00df.R"), rules = "case")
+  expect_identical(found$fn, c("f", "g"))
+})
+
+test_that("a file given by its absolute path and its relative one is one file", {
+  root <- scan_fixture("f <- function(x) toupper(x)")
+  withr::local_dir(root)
+  found <- find_locale_calls(c("a.R", normalizePath("a.R")))
+  expect_identical(found$file, "a.R")
 })
