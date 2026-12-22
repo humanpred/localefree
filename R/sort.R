@@ -35,12 +35,13 @@
 #' bytes, as base R does with the collation `"C"`.  Numbers, logical values,
 #' dates, factors and every object with its own `sort()`, `xtfrm()` or
 #' comparison methods take base R's own path at once; a character vector with
-#' a class that has none of these methods is ordered as text.  The differences
-#' from base R that remain: `method` does not change the order of text;
-#' `partial` sorting of text sorts it fully (which puts the elements at those
-#' positions in their place, as `partial` promises, and may place the others
-#' differently from base R); and text that is not valid UTF-8, or is marked as
-#' bytes, is an error of class `localefree_error_invalid_text`.
+#' a class that has none of these methods is ordered as text.  `partial`
+#' sorting of text is base R's own partial sort, run on an integer key of the
+#' text, so its result, its errors and its handling of missing values are those
+#' of the running version of R.  The differences from base R that remain:
+#' `method` does not change the order of text, and text that is not valid
+#' UTF-8, or is marked as bytes, is an error of class
+#' `localefree_error_invalid_text`.
 #' [lf_replacements()] returns these forms under base R's names.
 #'
 #' @section What text is:
@@ -163,22 +164,34 @@ sort_object <- function(x, decreasing = FALSE, na.last = NA, ...) {
   x[lf_order(x, na.last = na.last, decreasing = decreasing, strict = FALSE)]
 }
 
-# base R's sort.int() for a character vector, step for step, with the
-# comparison of strings replaced by their integer key in byte order.  Base R
-# sorts text by "shell" unless asked for "radix" ("auto" and "quick" become
-# "shell" for text); both give the byte order of the key.  The key is not
-# handed to sort.int() itself, because sort.int() treats a number otherwise
-# than text (a fast path that returns before `na.last` is read, and a
-# different method).
-sort_text <- function(x, partial = NULL, na.last = NA, decreasing = FALSE,
-                      method = c("auto", "shell", "quick", "radix"), index.return = FALSE) {
+# base R's sort.default() for a character vector: its arguments bind as
+# sort(x, decreasing, na.last, ...) binds them, and the rest go on to
+# sort.int(), whose first free argument is `partial`.
+sort_text <- function(x, decreasing = FALSE, na.last = NA, ...) {
+  sort_text_int(x, na.last = na.last, decreasing = decreasing, ...)
+}
+
+# base R's sort.int() for a character vector, with the comparison of strings
+# replaced by their integer key in byte order.  Base R sorts text by "shell"
+# unless asked for "radix" ("auto" and "quick" become "shell" for text); both
+# give the byte order of the key.
+#
+# Without `partial`, the steps are written out here, because sort.int() treats
+# a number otherwise than text there (a fast path that returns before
+# `na.last` is read).  With `partial`, the key itself goes to base R's
+# sort.int(), whose partial-sorting path is the same for numbers and text once
+# the method is "shell": the bounds of `partial`, its errors, the placing of
+# missing values and the order it leaves are then the running version of R's
+# own (they differ between R 4.1 and later versions).
+sort_text_int <- function(x, partial = NULL, na.last = NA, decreasing = FALSE,
+                          method = c("auto", "shell", "quick", "radix"), index.return = FALSE) {
+  if (!is.null(partial)) {
+    return(partial_sort_text(x, partial, na.last, decreasing, method, index.return))
+  }
   decreasing <- as.logical(decreasing)
   method <- match.arg(method)
   key <- byte_key(x)
   if (method == "radix") {
-    if (!is.null(partial)) {
-      lf_abort("'partial' sorting not supported by radix method", class = "base_argument")
-    }
     if (index.return && is.na(na.last)) {
       present <- !is.na(key)
       x <- x[present]
@@ -199,23 +212,7 @@ sort_text <- function(x, partial = NULL, na.last = NA, decreasing = FALSE,
   if (index.return && !is.na(na.last)) {
     lf_abort("'index.return' only for 'na.last = NA'", class = "base_argument")
   }
-  if (!is.null(partial)) {
-    if (index.return || decreasing) {
-      lf_abort("unsupported options for partial sorting", class = "base_argument")
-    }
-    if (!all(is.finite(partial))) {
-      lf_abort("non-finite 'partial'", class = "base_argument")
-    }
-    if (has.na && !is.na(na.last)) {
-      partial <- if (na.last) {
-        partial[partial <= length(x)]
-      } else {
-        k <- sum(ina)
-        partial[partial > k] - k
-      }
-    }
-    y <- partial_sort_text(x, key, partial)
-  } else if (index.return || !is.null(names(x))) {
+  if (index.return || !is.null(names(x))) {
     o <- sort.list(key, decreasing = decreasing, method = "shell")
     y <- if (index.return) list(x = x[o], ix = o) else x[o]
   } else {
@@ -227,18 +224,28 @@ sort_text <- function(x, partial = NULL, na.last = NA, decreasing = FALSE,
   y
 }
 
-# base R's partial sort of text: the positions are checked by base R's own
-# partial sort of the positions of the text, so that a position outside the
-# text is base R's error, in the words of the running version of R, and the
-# text is then fully sorted, which puts every position in its place; no
-# position leaves the text as it is.  As base R's psort() and sort() do here,
-# the result has no names.
-partial_sort_text <- function(x, key, partial) {
-  if (length(partial) == 0L) {
-    return(unname(x))
+# Partial sorting of text by base R's own sort.int() on the integer key of the
+# text, the key mapped back to the strings of `x`.  "auto" and "quick" are
+# given as "shell", as base R makes them for text; anything else (a bad
+# method, "radix") goes as given, for base R's own error.
+partial_sort_text <- function(x, partial, na.last, decreasing, method, index.return) {
+  choices <- c("auto", "shell", "quick", "radix")
+  chosen <- if (is.character(method) && length(method) == 1L) choices[pmatch(method, choices)] else NA
+  if (!is.na(chosen) && chosen %in% c("auto", "quick")) {
+    method <- "shell"
   }
-  sort.int(seq_along(x), partial = partial)
-  unname(x[order(key, method = "radix")])
+  text <- utf8_text(x)
+  levels <- byte_levels(text)
+  key <- match(text, levels)
+  names(key) <- names(x)
+  sorted <- sort.int(
+    key,
+    partial = partial, na.last = na.last, decreasing = decreasing, method = method, index.return = index.return
+  )
+  originals <- as.vector(x)[match(levels, text)]
+  out <- originals[as.vector(sorted)]
+  names(out) <- names(sorted)
+  out
 }
 
 #' @rdname lf_sort

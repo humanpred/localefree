@@ -161,6 +161,25 @@ grid_cases <- function() {
     # An argument sort() does not know is base R's unclassed "unused argument".
     list("sort", list(c("b", "a"), foo = 1)), list("sort", list(c(b = "b", a = "a"), foo = 1))
   )
+  # Every replacement with its arguments given by position, in base R's order:
+  # base R binds them, so the replacement must bind them alike.
+  for (nm in c("chr", "chrn", "chrna", "sharp", "num2", "fac", "long")) {
+    x <- inputs[[nm]]
+    y <- rev(x)
+    positional <- list(
+      list("toupper", list(x)), list("tolower", list(x)), list("casefold", list(x, TRUE)),
+      list("sort", list(x, TRUE)), list("sort", list(x, FALSE, TRUE)), list("sort", list(x, TRUE, FALSE)),
+      list("sort", list(x, FALSE, NA, 2L)), list("sort", list(x, FALSE, TRUE, 1L)),
+      list("order", list(x, y)), list("rank", list(x, FALSE, "min")), list("rank", list(x, "keep", "first")),
+      list("xtfrm", list(x)), list("<", list(x, y)), list(">=", list(y, x)), list("min", list(x, y)),
+      list("max", list(x, y)), list("range", list(x, y)), list("pmin", list(x, y)), list("pmax", list(y, x)),
+      list("median", list(x, TRUE))
+    )
+    for (o in positional) {
+      label <- sprintf("positional %s(%s, ...%d)", o[[1L]], nm, length(o[[2L]]))
+      cases[[length(cases) + 1L]] <- list(fun = o[[1L]], args = o[[2L]], label = label)
+    }
+  }
   for (o in odd) {
     label <- paste(o[[1L]], paste(deparse(o[[2L]]), collapse = ""))
     cases[[length(cases) + 1L]] <- list(fun = o[[1L]], args = o[[2L]], label = label)
@@ -199,8 +218,6 @@ grid_show <- function(i, cases, got, base) {
 
 # The differences from base R that the package intends or documents:
 # * Unicode's full case mapping (base R keeps the sharp s);
-# * partial sorting of text, which sorts fully, so only the positions asked
-#   for are compared;
 # * an object whose own method compares or reduces text with base R's
 #   internal function, which follows the collation: a data frame's Ops method
 #   and a date's Summary method.
@@ -213,15 +230,10 @@ grid_intended <- function(case, got, base) {
   if (own_method) {
     return(TRUE)
   }
-  upper <- case$fun == "toupper" || (case$fun == "casefold" && isTRUE(case$args$upper))
+  upper <- case$fun == "toupper" ||
+    (case$fun == "casefold" && (isTRUE(case$args$upper) || isTRUE(unname(case$args)[2L][[1L]])))
   if (upper && grepl("sharp", case$label, fixed = TRUE)) {
     return(identical(got$value, c("STRASSE", "STRASSE")) && identical(base$value[2L], "STRASSE"))
-  }
-  partial <- case$args$partial
-  both_text <- is.null(got$error) && is.null(base$error) && is.character(got$value)
-  if (case$fun == "sort" && !is.null(partial) && both_text && identical(got$warnings, base$warnings)) {
-    at <- partial[partial >= 1 & partial <= length(base$value)]
-    return(length(got$value) == length(base$value) && identical(got$value[at], base$value[at]))
   }
   FALSE
 }
@@ -250,10 +262,12 @@ test_that("every replacement returns what base R returns, over a grid of every i
   )
   # The grid is as large as it is meant to be.  Of the intended differences,
   # the case mapping shows on every machine; the others only where the
-  # session has a collation that differs from the byte order (37 in all on
+  # session has a collation that differs from the byte order (38 in all on
   # Windows).
-  expect_identical(length(cases), 12249L)
+  expect_identical(length(cases), 12389L)
   labels <- vapply(cases[which(!same)[intended]], getElement, character(1L), name = "label")
-  expect_true(all(c("toupper(sharp)", "casefold upper sharp") %in% labels))
-  expect_lte(length(labels), 37L)
+  expect_true(all(c(
+    "toupper(sharp)", "casefold upper sharp", "positional toupper(sharp, ...1)", "positional casefold(sharp, ...2)"
+  ) %in% labels))
+  expect_lte(length(labels), 38L)
 })

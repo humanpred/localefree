@@ -99,12 +99,13 @@ with every argument of base R's function (\code{partial}, \code{method},
 bytes, as base R does with the collation \code{"C"}.  Numbers, logical values,
 dates, factors and every object with its own \code{sort()}, \code{xtfrm()} or
 comparison methods take base R's own path at once; a character vector with
-a class that has none of these methods is ordered as text.  The differences
-from base R that remain: \code{method} does not change the order of text;
-\code{partial} sorting of text sorts it fully (which puts the elements at those
-positions in their place, as \code{partial} promises, and may place the others
-differently from base R); and text that is not valid UTF-8, or is marked as
-bytes, is an error of class \code{localefree_error_invalid_text}.
+a class that has none of these methods is ordered as text.  \code{partial}
+sorting of text is base R's own partial sort, run on an integer key of the
+text, so its result, its errors and its handling of missing values are those
+of the running version of R.  The differences from base R that remain:
+\code{method} does not change the order of text, and text that is not valid
+UTF-8, or is marked as bytes, is an error of class
+\code{localefree_error_invalid_text}.
 \code{\link[=lf_replacements]{lf_replacements()}} returns these forms under base R's names.
 }
 
