@@ -173,3 +173,44 @@ test_that("text that is not valid UTF-8, or is marked as bytes, is refused", {
   expect_error(lf_tolower(invalid_utf8()), class = "localefree_error_invalid_text")
   expect_identical(lf_toupper(latin1_marked()), "FA\u00c7ADE")
 })
+
+# The premise of case_map_text() taking the leading U+FEFF off before mapping:
+# stringi's case mappers drop one, as a byte-order mark, though its other
+# transforms keep it (stringi issue 537).  When this fails, stringi keeps it,
+# and case_map_text() can call the mapper on the text as it is.  Skipped on
+# CRAN, where a new stringi would otherwise fail the package's check.
+test_that("stringi's case mappers drop one leading U+FEFF that its other transforms keep", {
+  skip_on_cran()
+  x <- c("\ufeffabc", "\ufeff", "\ufeff\ufeffa", "a\ufeffb")
+  expect_identical(
+    stringi::stri_trans_toupper(x, locale = "en_US_POSIX"),
+    c("ABC", "", "\ufeffA", "A\ufeffB")
+  )
+  expect_identical(
+    stringi::stri_trans_tolower(x, locale = "en_US_POSIX"),
+    c("abc", "", "\ufeffa", "a\ufeffb")
+  )
+  expect_identical(stringi::stri_trans_casefold(x), c("abc", "", "\ufeffa", "a\ufeffb"))
+  expect_identical(
+    stringi::stri_trans_general(x, "Any-Upper"),
+    c("\ufeffABC", "\ufeff", "\ufeff\ufeffA", "A\ufeffB")
+  )
+})
+
+test_that("a leading U+FEFF is kept, as base R keeps it", {
+  x <- c("\ufeff", "\ufeff\ufeffa", "\ufeffi", "\ufeff\u00df", "a\ufeffb", "\ufeff\u03a3")
+  upper <- c("\ufeff", "\ufeff\ufeffA", "\ufeffI", "\ufeffSS", "A\ufeffB", "\ufeff\u03a3")
+  lower <- c("\ufeff", "\ufeff\ufeffa", "\ufeffi", "\ufeff\u00df", "a\ufeffb", "\ufeff\u03c3")
+  fold <- c("\ufeff", "\ufeff\ufeffa", "\ufeffi", "\ufeffss", "a\ufeffb", "\ufeff\u03c3")
+  for (strict in c(TRUE, FALSE)) {
+    expect_identical(lf_toupper(x, strict = strict), upper)
+    expect_identical(lf_tolower(x, strict = strict), lower)
+    expect_identical(lf_fold(x, strict = strict), fold)
+    expect_identical(lf_casefold(x, upper = TRUE, strict = strict), upper)
+  }
+  ascii_bom <- c("\ufeff", "\ufeff\ufeffa", "\ufeffi", "a\ufeffb")
+  expect_identical(lf_toupper(ascii_bom, strict = FALSE), toupper(ascii_bom))
+  expect_identical(lf_tolower(ascii_bom, strict = FALSE), tolower(ascii_bom))
+  expect_identical(lf_toupper(factor("\ufeffa")), factor("\ufeffA"))
+  expect_identical(lf_replacements()$toupper(x), upper)
+})
