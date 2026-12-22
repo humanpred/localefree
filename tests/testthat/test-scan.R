@@ -437,21 +437,23 @@ test_that("a call whose function is written as a string is a call", {
   expect_identical(found$why[2L], "changes case by the session's locale (LC_CTYPE)")
 })
 
-test_that("one file under two spellings is scanned once, and dir/../ steps are resolved", {
+test_that("one file under two spellings is scanned once, under the first spelling", {
   root <- withr::local_tempdir()
   dir.create(file.path(root, "sub"))
   writeLines("f <- function(x) c(sort(x), sort(x))", file.path(root, "a.R"))
   withr::local_dir(root)
-  found <- find_locale_calls(c("a.R", "./a.R", "sub/../a.R"), rules = "all")
+  found <- find_locale_calls(c("a.R", "./a.R", "sub/../a.R", normalizePath("a.R")), rules = "all")
   expect_identical(found$file, c("a.R", "a.R"))
   expect_identical(
     nrow(find_locale_calls(c("a.R", "./a.R"), locale_excuse("a.R", "f", "sort", "numbers", n = 2L), rules = "all")),
     0L
   )
-  expect_identical(
-    file_label(c("sub/../a.R", "x/y/../../a.R", "../a.R", "x/../../a.R")),
-    c("a.R", "a.R", "../a.R", "../a.R")
-  )
+  # A dir/../ step is kept in the label: dir may be a link.
+  expect_identical(file_label(c("sub/../a.R", "./x/./a.R")), c("sub/../a.R", "x/a.R"))
+  # On a file system that ignores letter case, A.R is a.R.
+  if (Sys.info()[["sysname"]] %in% c("Windows", "Darwin")) {
+    expect_identical(find_locale_calls(c("a.R", "A.R"), rules = "all")$file, c("a.R", "a.R"))
+  }
 })
 
 test_that("a source file with a NUL byte is refused, not read as nothing", {
@@ -460,4 +462,10 @@ test_that("a source file with a NUL byte is refused, not read as nothing", {
   writeBin(c(charToRaw("toupper(x)\n"), as.raw(0L), charToRaw("\n")), path)
   err <- expect_error(find_locale_calls(path), class = "localefree_error_encoding")
   expect_match(conditionMessage(err), "holds a NUL byte", fixed = TRUE)
+})
+
+test_that("a subdirectory named like an R file is not a file", {
+  root <- scan_fixture("f <- function(x) toupper(x)")
+  dir.create(file.path(root, "x.R"))
+  expect_identical(find_locale_calls(root)$file, "a.R")
 })

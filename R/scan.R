@@ -84,10 +84,15 @@
 #' Files are read as UTF-8; a file that is not is an error.  A directory is not
 #' scanned recursively.  Only `.R` and `.r` files are scanned; an R Markdown or
 #' Quarto document given by name is an error, as is a file holding a NUL
-#' byte.  A file given twice, under two spellings of its path (`a.R`,
-#' `./a.R`, `sub/../a.R`), is scanned once.  The result is in the byte order
-#' of the file names and then by line, whatever order the files were given
-#' in.
+#' byte.  A file given more than once, under any spelling of its path (`a.R`,
+#' `./a.R`, `sub/../a.R`, an absolute path, or other letter case where the
+#' file system ignores it), is scanned once and reported under the first
+#' spelling given: two paths are one file when [normalizePath()] resolves them
+#' to one path (compared without regard to letter case on Windows and macOS).
+#' A file is reported by its path as given, with forward slashes and without
+#' `./` steps; `dir/../` is kept, since `dir` may be a link.  The result is in
+#' the byte order of the file names and then by line, whatever order the files
+#' were given in.
 #'
 #' @param path The files to scan: the root of a package (a directory with a
 #'   `DESCRIPTION` file and an `R` directory), whose `R/*.R` files are scanned
@@ -337,7 +342,9 @@ scan_targets <- function(path, call = rlang::caller_env()) {
   if (length(path) == 1L && dir.exists(path)) {
     package <- file.exists(file.path(path, "DESCRIPTION")) && dir.exists(file.path(path, "R"))
     dir <- if (package) file.path(path, "R") else path
-    names <- lf_sort(list.files(dir, pattern = "[.][Rr]$"))
+    names <- list.files(dir, pattern = "[.][Rr]$")
+    # A subdirectory whose name ends in .R is not a file.
+    names <- lf_sort(names[!dir.exists(file.path(dir, names))])
     if (length(names) == 0L) {
       lf_abort(sprintf("There are no R files in `%s`.", dir), class = "no_files", path = dir, call = call)
     }
@@ -368,27 +375,35 @@ scan_targets <- function(path, call = rlang::caller_env()) {
       call = call
     )
   }
-  # One file under two spellings ("a.R" and "./a.R") is scanned once.
-  label <- file_label(path)
-  keep <- !duplicated(label)
-  data.frame(path = path[keep], file = label[keep])
+  # One file under two spellings is scanned once, under the first: files are
+  # the same when normalizePath() resolves them to one path, letter case
+  # aside where the file system ignores it.
+  keep <- !duplicated(file_identity(path))
+  data.frame(path = path[keep], file = file_label(path[keep]))
 }
 
-# A path as it is reported and matched: forward slashes, without "./" steps
-# and with "dir/../" steps resolved, so that "./a.R", "sub/../a.R" and "a.R"
-# are the same file.  Only the text is changed: the path is not made absolute,
-# so the label is the same on every machine.
+# A path as it is reported and matched: forward slashes and without "./"
+# steps, so that "./a.R" and "a.R" are labelled alike.  Only the text is
+# changed, and "dir/../" is kept, since "dir" may be a link: the label is the
+# path as given, the same on every machine.
 file_label <- function(path) {
   label <- gsub("\\\\", "/", path)
   label <- gsub("/+", "/", label)
   repeat {
     shorter <- sub("(^|/)\\./", "\\1", label)
-    shorter <- sub("(^|/)(?!\\.\\./)[^/]+/\\.\\./", "\\1", shorter, perl = TRUE)
     if (identical(shorter, label)) {
       return(label)
     }
     label <- shorter
   }
+}
+
+# What makes two paths one file: the path normalizePath() resolves, case
+# folded on Windows and macOS, whose file systems ignore letter case by
+# default (lf_fold(), so that no locale decides it).
+file_identity <- function(path) {
+  resolved <- normalizePath(path, winslash = "/", mustWork = TRUE)
+  if (Sys.info()[["sysname"]] %in% c("Windows", "Darwin")) lf_fold(resolved) else resolved
 }
 
 empty_flags <- function() {
