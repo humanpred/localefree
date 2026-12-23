@@ -34,7 +34,8 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.0.0.9000" id="localefree-0009000">localefree 0.0.0.9000<a class="anchor" aria-label="anchor" href="#localefree-0009000"></a></h2>
-<ul><li>First version: one family of locale-free functions for ordering, comparing and changing the case of text (<code><a href="../reference/lf_sort.html">lf_sort()</a></code>, <code><a href="../reference/lf_lt.html">lf_lt()</a></code>, <code><a href="../reference/lf_min.html">lf_max()</a></code>, <code><a href="../reference/lf_toupper.html">lf_toupper()</a></code> and the rest), strict by default and returning what base R returns with <code>strict = FALSE</code>; <code><a href="../reference/lf_replacements.html">lf_replacements()</a></code>; the <code>localefree</code> character class; and a scanner for locale-dependent calls in R source files.</li>
+<ul><li><p>The case functions keep a leading U+FEFF (ZERO WIDTH NO-BREAK SPACE); stringi’s case mappers drop one, as a byte-order mark.</p></li>
+<li><p>First version: one family of locale-free functions for ordering, comparing and changing the case of text (<code><a href="../reference/lf_sort.html">lf_sort()</a></code>, <code><a href="../reference/lf_lt.html">lf_lt()</a></code>, <code><a href="../reference/lf_min.html">lf_max()</a></code>, <code><a href="../reference/lf_toupper.html">lf_toupper()</a></code> and the rest), strict by default and returning what base R returns with <code>strict = FALSE</code>; <code><a href="../reference/lf_replacements.html">lf_replacements()</a></code>; the <code>localefree</code> character class; and a scanner for locale-dependent calls in R source files.</p></li>
 </ul></div>
   </main></div>
 

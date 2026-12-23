@@ -216,7 +216,7 @@ writeLines(c(
 ), file)
 find_locale_calls(file)
 #>                                 file line    fn    call
-#> 1 /tmp/RtmpZnaVU5/file18ac6d0530aa.R    1 label toupper
+#> 1 /tmp/RtmpWEtqpS/file184674d2625e.R    1 label toupper
 #>                              code
 #> 1 label <- function(x) toupper(x)
 #>                                               why
@@ -226,7 +226,7 @@ find_locale_calls(file)
 numeric <- locale_excuse(file, "ranks", "sort", "x is numeric")
 find_locale_calls(file, excuses = numeric, rules = "all")
 #>                                 file line    fn    call
-#> 1 /tmp/RtmpZnaVU5/file18ac6d0530aa.R    1 label toupper
+#> 1 /tmp/RtmpWEtqpS/file184674d2625e.R    1 label toupper
 #>                              code
 #> 1 label <- function(x) toupper(x)
 #>                                               why
@@ -235,8 +235,8 @@ find_locale_calls(file, excuses = numeric, rules = "all")
 # Every group, so the sort() calls too.
 find_locale_calls(file, rules = "all")
 #>                                 file line    fn    call
-#> 1 /tmp/RtmpZnaVU5/file18ac6d0530aa.R    1 label toupper
-#> 2 /tmp/RtmpZnaVU5/file18ac6d0530aa.R    2 ranks    sort
+#> 1 /tmp/RtmpWEtqpS/file184674d2625e.R    1 label toupper
+#> 2 /tmp/RtmpWEtqpS/file184674d2625e.R    2 ranks    sort
 #>                              code
 #> 1 label <- function(x) toupper(x)
 #> 2    ranks <- function(x) sort(x)

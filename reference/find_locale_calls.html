@@ -227,7 +227,7 @@ were given in.</p>
 <span class="r-in"><span><span class="op">)</span>, <span class="va">file</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">find_locale_calls</span><span class="op">(</span><span class="va">file</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                                 file line    fn    call</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 /tmp/RtmpZnaVU5/file18ac6d0530aa.R    1 label toupper</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 /tmp/RtmpWEtqpS/file184674d2625e.R    1 label toupper</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                              code</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1 label &lt;- function(x) toupper(x)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                                               why</span>
@@ -237,7 +237,7 @@ were given in.</p>
 <span class="r-in"><span><span class="va">numeric</span> <span class="op">&lt;-</span> <span class="fu"><a href="locale_excuse.html">locale_excuse</a></span><span class="op">(</span><span class="va">file</span>, <span class="st">"ranks"</span>, <span class="st">"sort"</span>, <span class="st">"x is numeric"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">find_locale_calls</span><span class="op">(</span><span class="va">file</span>, excuses <span class="op">=</span> <span class="va">numeric</span>, rules <span class="op">=</span> <span class="st">"all"</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                                 file line    fn    call</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 /tmp/RtmpZnaVU5/file18ac6d0530aa.R    1 label toupper</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 /tmp/RtmpWEtqpS/file184674d2625e.R    1 label toupper</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                              code</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1 label &lt;- function(x) toupper(x)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                                               why</span>
@@ -246,8 +246,8 @@ were given in.</p>
 <span class="r-in"><span><span class="co"># Every group, so the sort() calls too.</span></span></span>
 <span class="r-in"><span><span class="fu">find_locale_calls</span><span class="op">(</span><span class="va">file</span>, rules <span class="op">=</span> <span class="st">"all"</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                                 file line    fn    call</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 /tmp/RtmpZnaVU5/file18ac6d0530aa.R    1 label toupper</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2 /tmp/RtmpZnaVU5/file18ac6d0530aa.R    2 ranks    sort</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 /tmp/RtmpWEtqpS/file184674d2625e.R    1 label toupper</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2 /tmp/RtmpWEtqpS/file184674d2625e.R    2 ranks    sort</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                              code</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1 label &lt;- function(x) toupper(x)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 2    ranks &lt;- function(x) sort(x)</span>
