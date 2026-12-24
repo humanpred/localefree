@@ -849,12 +849,21 @@ constant_text <- function(pd, id) {
   NA_character_
 }
 
-# The value of the source text of one string constant, its escapes read.
+# The value of the source text of one string constant, its escapes read, or NA
+# where the value is not text whatever the locale: bytes beyond ASCII written
+# as `\x` or octal escapes, whose meaning depends on the session's encoding.
 # Parsing a single string token runs no code.  The token is UTF-8, as the
 # source is; without `encoding`, a parse in a session whose locale is not UTF-8
-# turns each character beyond ASCII into an ASCII escape such as "<U+00E9>".
+# turns each character beyond ASCII into an ASCII escape such as "<U+00E9>",
+# and with it R still does so where a byte escape follows such a character.
 string_constant <- function(token) {
+  if (any(utf8ToInt(token) >= 128L) && grepl("\\\\(x|[0-7])", token, useBytes = TRUE)) {
+    return(NA_character_)
+  }
   value <- parse(text = token, keep.source = FALSE, encoding = "UTF-8")[[1L]]
+  if (Encoding(value) == "unknown" && any(charToRaw(value) >= as.raw(0x80))) {
+    return(NA_character_)
+  }
   enc2utf8(value)
 }
 

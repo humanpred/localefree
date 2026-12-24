@@ -1,8 +1,10 @@
 # localefree 0.0.0.9000
 
-* `find_locale_calls()` and `expect_locale_free()` report a case literal beyond
-  ASCII (`toupper('\u00e9')`) in a session whose locale is not UTF-8, where
-  they took it for a plain ASCII literal and reported nothing.
+* `find_locale_calls()` and `expect_locale_free()` judge a literal the same in
+  every session locale. A case literal beyond ASCII (`toupper('\u00e9')`) is
+  reported where the locale is not UTF-8, where it was taken for plain ASCII;
+  a literal holding bytes written as `\x` or octal escapes is reported as not
+  text, where it stopped the scan in a UTF-8 session.
 
 * `find_locale_calls()` and `expect_locale_free()` are faster, by about 15 to 45
   times on large packages, with the same findings. They also read a string
