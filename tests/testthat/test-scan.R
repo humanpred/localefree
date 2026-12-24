@@ -515,9 +515,15 @@ test_that("the parse-data index gives the same children, rows and call heads as 
   first <- do_call_first(do_call_id, pd)
   expect_identical(first$text, "'sort'")
   expect_identical(attr(first, "lf_index", exact = TRUE), NULL)
+  # A call's head is the expression its "(" follows: the tokens directly in it.
+  head <- vapply(pd$id, is_token_call_head, logical(1L), pd = pd)
   expect_identical(
-    vapply(pd$id, is_token_call_head, logical(1L), pd = pd),
-    is_call_head(pd)
+    pd$token[head],
+    c("STR_CONST", "'('", "expr", "')'", rep("SYMBOL_FUNCTION_CALL", 5L))
+  )
+  expect_identical(
+    pd$text[head],
+    c("\"sort\"", "(", "", ")", "toupper", "do.call", "list", "setMethod", "sort")
   )
 
   # Long string literals (> 1000 bytes) are read in full for literal checks.
@@ -530,4 +536,6 @@ test_that("the parse-data index gives the same children, rows and call heads as 
   found <- find_locale_calls(root, rules = "case")
   expect_identical(found$fn, "g")
   expect_identical(found$call, "toupper")
+  root <- scan_fixture(sprintf("l <- list('%s' = function(x) toupper(x))", long_safe))
+  expect_identical(find_locale_calls(root, rules = "case")$fn, paste0("l$", long_safe))
 })

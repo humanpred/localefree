@@ -1,5 +1,10 @@
 # localefree 0.0.0.9000
 
+* `find_locale_calls()` and `expect_locale_free()` are faster, by about 15 to 45
+  times on large packages, with the same findings. They also read a string
+  literal longer than about 1000 bytes in full, where they stopped with a
+  parse error or named a function after the parser's placeholder.
+
 * The case functions keep a leading U+FEFF (ZERO WIDTH NO-BREAK SPACE);
   stringi's case mappers drop one, as a byte-order mark.
 

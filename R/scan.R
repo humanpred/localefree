@@ -553,17 +553,12 @@ parse_text <- function(pd, ids) {
   text
 }
 
-# Source text of a STR_CONST token at `row`.  The parser abbreviates long
-# string literals with a leading "[" placeholder when includeText = NA;
-# clearing the placeholder makes getParseText() read the literal from srcfile.
+# Source text of a STR_CONST token at `row`.  With includeText = NA the parser
+# abbreviates a long string literal to a placeholder that starts with "[",
+# which getParseText() replaces with the literal read from the source.
 string_token_text <- function(pd, row) {
   text <- pd$text[row]
-  if (startsWith(text, "[")) {
-    cleared <- pd
-    cleared$text[row] <- ""
-    text <- utils::getParseText(cleared, pd$id[row])
-  }
-  text
+  if (startsWith(text, "[")) utils::getParseText(pd, pd$id[row]) else text
 }
 
 site_rows <- function(id, line, call, why) {
@@ -761,18 +756,6 @@ string_sites <- function(pd, rules) {
   rule <- rules[match(names, rules$name), , drop = FALSE]
   why <- paste0(rule$why, "; named in a string, its arguments cannot be read", recycle0 = TRUE)
   site_rows(pd$id[rows], pd$line1[rows], names, why)
-}
-
-# Whether each token of `pd` is the function of a call: the whole of the
-# expression that a call's opening bracket follows (`"sort"` in `"sort"(x)`).
-is_call_head <- function(pd) {
-  parent <- pd$parent
-  grand <- pd$parent[match(parent, pd$id)]
-  # The first child of the call is the function's expression; "(" follows it.
-  open <- pd$token == "'('"
-  calls <- unique(pd$parent[open])
-  heads <- vapply(calls, call_head_id, integer(1L), pd = pd)
-  parent %in% heads & !is.na(grand)
 }
 
 # Whether token `id` is inside the function expression of a call
