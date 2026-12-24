@@ -353,6 +353,19 @@ test_that("arguments that make a call locale-free are read: radix, a named local
   expect_identical(found$fn, c("d", "f", "g", "i", "j", "m", "n"))
 })
 
+test_that("a case literal beyond ASCII is reported in a session whose locale is not UTF-8", {
+  root <- scan_fixture(c(
+    "a <- toupper('\u00e9\u00e9')",
+    "b <- tolower('\u00c9')",
+    "c <- sort(x, method = '\u00e9')",
+    "d <- toupper('abc')"
+  ))
+  local_ctype(c("C", "POSIX"))
+  found <- find_locale_calls(root, rules = "all")
+  expect_identical(found$fn, c("a", "b", "c"))
+  expect_identical(found$code[1L], "a <- toupper('\u00e9\u00e9')")
+})
+
 test_that("a string names a rule's function where a function is expected", {
   root <- scan_fixture(c(
     "a <- lapply(x, 'sort')",

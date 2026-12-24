@@ -1,5 +1,9 @@
 # localefree 0.0.0.9000
 
+* `find_locale_calls()` and `expect_locale_free()` report a case literal beyond
+  ASCII (`toupper('\u00e9')`) in a session whose locale is not UTF-8, where
+  they took it for a plain ASCII literal and reported nothing.
+
 * `find_locale_calls()` and `expect_locale_free()` are faster, by about 15 to 45
   times on large packages, with the same findings. They also read a string
   literal longer than about 1000 bytes in full, where they stopped with a

@@ -850,9 +850,11 @@ constant_text <- function(pd, id) {
 }
 
 # The value of the source text of one string constant, its escapes read.
-# Parsing a single string token runs no code.
+# Parsing a single string token runs no code.  The token is UTF-8, as the
+# source is; without `encoding`, a parse in a session whose locale is not UTF-8
+# turns each character beyond ASCII into an ASCII escape such as "<U+00E9>".
 string_constant <- function(token) {
-  value <- parse(text = token, keep.source = FALSE)[[1L]]
+  value <- parse(text = token, keep.source = FALSE, encoding = "UTF-8")[[1L]]
   enc2utf8(value)
 }
 
