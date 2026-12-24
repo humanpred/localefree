@@ -479,8 +479,91 @@ parse_data <- function(lines, file) {
       )
     }
   )
-  pd <- utils::getParseData(exprs, includeText = TRUE)
-  if (is.null(pd) || nrow(pd) == 0L) NULL else pd
+  # includeText = NA keeps terminal token text without building text for every
+  # non-terminal node; non-terminal text is read on demand with getParseText().
+  pd <- utils::getParseData(exprs, includeText = NA)
+  if (is.null(pd) || nrow(pd) == 0L) NULL else index_parse_data(pd)
+}
+
+# Precompute constant-time lookups on a non-empty parse data frame: row index
+# by token id, and child row indices in source order by parent id.
+index_parse_data <- function(pd) {
+  max_id <- max(pd$id, pd$parent)
+  row_by_id <- integer(max_id)
+  row_by_id[pd$id] <- seq_len(nrow(pd))
+  ord <- order(pd$line1, pd$col1, method = "radix")
+  parents <- pd$parent[ord]
+  pos <- parents > 0L
+  by_parent <- vector("list", max_id)
+  if (any(pos)) {
+    grouped <- split(ord[pos], parents[pos])
+    by_parent[as.integer(names(grouped))] <- grouped
+  }
+  attr(pd, "lf_index") <- list(
+    row = row_by_id,
+    children = by_parent,
+    roots = ord[parents == 0L]
+  )
+  pd
+}
+
+# Row index of token `id` in `pd`, or NA_integer_ when `id` is not present.
+row_of <- function(pd, id) {
+  if (length(id) != 1L || is.na(id) || id < 1L) {
+    return(NA_integer_)
+  }
+  idx <- attr(pd, "lf_index", exact = TRUE)
+  if (id > length(idx$row)) {
+    return(NA_integer_)
+  }
+  row <- idx$row[id]
+  if (row == 0L) NA_integer_ else row
+}
+
+# Parent id of token `id` (0L for a top-level expression).
+parent_of <- function(pd, id) {
+  pd$parent[row_of(pd, id)]
+}
+
+# Row indices of the children of `id` in `pd`, ordered by source position.
+child_rows <- function(pd, id) {
+  if (length(id) != 1L || is.na(id)) {
+    return(integer())
+  }
+  idx <- attr(pd, "lf_index", exact = TRUE)
+  if (id > 0L && id <= length(idx$children)) {
+    rows <- idx$children[[id]]
+    if (is.null(rows)) integer() else rows
+  } else if (id == 0L) {
+    idx$roots
+  } else {
+    integer()
+  }
+}
+
+# Source text of tokens `ids`, fetched from the srcfile when `pd$text` leaves
+# non-terminal nodes empty.
+parse_text <- function(pd, ids) {
+  rows <- vapply(ids, row_of, integer(1L), pd = pd)
+  text <- pd$text[rows]
+  missing <- !is.na(rows) & !nzchar(text)
+  if (any(missing)) {
+    text[missing] <- utils::getParseText(pd, ids[missing])
+  }
+  text
+}
+
+# Source text of a STR_CONST token at `row`.  The parser abbreviates long
+# string literals with a leading "[" placeholder when includeText = NA;
+# clearing the placeholder makes getParseText() read the literal from srcfile.
+string_token_text <- function(pd, row) {
+  text <- pd$text[row]
+  if (startsWith(text, "[")) {
+    cleared <- pd
+    cleared$text[row] <- ""
+    text <- utils::getParseText(cleared, pd$id[row])
+  }
+  text
 }
 
 site_rows <- function(id, line, call, why) {
@@ -491,9 +574,23 @@ site_rows <- function(id, line, call, why) {
 # another package and not a member access, whose arguments do not make them
 # locale-free.
 called_sites <- function(pd, rules) {
-  calls <- pd[pd$token == "SYMBOL_FUNCTION_CALL" | (pd$token == "STR_CONST" & is_call_head(pd)), , drop = FALSE]
-  calls$name <- bare_name(calls$text)
-  calls <- calls[calls$name %in% rules$name, , drop = FALSE]
+  rows <- which(pd$token == "SYMBOL_FUNCTION_CALL" | pd$token == "STR_CONST")
+  names <- bare_name(pd$text[rows])
+  matched <- names %in% rules$name
+  rows <- rows[matched]
+  names <- names[matched]
+  if (length(rows) > 0L) {
+    is_str <- pd$token[rows] == "STR_CONST"
+    if (any(is_str)) {
+      str_head <- vapply(pd$id[rows[is_str]], is_token_call_head, logical(1L), pd = pd)
+      keep_cand <- !is_str
+      keep_cand[is_str] <- str_head
+      rows <- rows[keep_cand]
+      names <- names[keep_cand]
+    }
+  }
+  calls <- pd[rows, , drop = FALSE]
+  calls$name <- names
   keep <- vapply(seq_len(nrow(calls)), called_site_reported, logical(1L), calls = calls, pd = pd, rules = rules)
   calls <- calls[keep, , drop = FALSE]
   rule <- rules[match(calls$name, rules$name), , drop = FALSE]
@@ -510,10 +607,12 @@ called_site_reported <- function(i, calls, pd, rules) {
   if (!is.na(package) && package != rule$package) {
     return(FALSE)
   }
-  call_id <- pd$parent[pd$id == pd$parent[pd$id == id]]
+  if (rule$unless == "always") {
+    return(TRUE)
+  }
+  call_id <- parent_of(pd, parent_of(pd, id))
   args <- call_arguments(pd, call_id)
   switch(rule$unless,
-    always = TRUE,
     literal = !safe_case_literal(argument_value(args, "x", 1L)),
     radix = !is_radix(argument_value(args, "method", NA_integer_)),
     levels = !("levels" %in% args$name || sum(args$name == "") >= 2L),
@@ -555,14 +654,17 @@ named_locale <- function(locale) {
 # A rule's function passed as a value (`lapply(x, toupper)`), not a member, not
 # the target of an assignment, and not one of the names common as variables.
 passed_sites <- function(pd, rules) {
-  symbols <- pd[pd$token == "SYMBOL", , drop = FALSE]
-  symbols$name <- bare_name(symbols$text)
-  symbols <- symbols[symbols$name %in% setdiff(rules$name, scan_not_passed), , drop = FALSE]
-  keep <- vapply(symbols$id, passed_site_reported, logical(1L), pd = pd, rules = rules)
-  symbols <- symbols[keep, , drop = FALSE]
-  rule <- rules[match(symbols$name, rules$name), , drop = FALSE]
+  rows <- which(pd$token == "SYMBOL")
+  names <- bare_name(pd$text[rows])
+  matched <- names %in% setdiff(rules$name, scan_not_passed)
+  rows <- rows[matched]
+  names <- names[matched]
+  keep <- vapply(pd$id[rows], passed_site_reported, logical(1L), pd = pd, rules = rules)
+  rows <- rows[keep]
+  names <- names[keep]
+  rule <- rules[match(names, rules$name), , drop = FALSE]
   why <- paste0(rule$why, "; passed as a function, its arguments cannot be read", recycle0 = TRUE)
-  site_rows(symbols$id, symbols$line1, symbols$name, why)
+  site_rows(pd$id[rows], pd$line1[rows], names, why)
 }
 
 passed_site_reported <- function(id, pd, rules) {
@@ -570,21 +672,25 @@ passed_site_reported <- function(id, pd, rules) {
     return(FALSE)
   }
   package <- namespace_of(pd, id)
-  is.na(package) || package == rules$package[rules$name == bare_name(pd$text[pd$id == id])]
+  is.na(package) || package == rules$package[rules$name == bare_name(pd$text[row_of(pd, id)])]
 }
 
 # do.call() of a rule's function, by name or as a string.
 do_call_sites <- function(pd, rules) {
-  calls <- pd[pd$token == "SYMBOL_FUNCTION_CALL" & pd$text == "do.call", , drop = FALSE]
-  targets <- vapply(calls$id, do_call_target, character(1L), pd = pd)
+  rows <- which(pd$token == "SYMBOL_FUNCTION_CALL" & pd$text == "do.call")
+  if (length(rows) == 0L) {
+    return(site_rows(integer(), integer(), character(), character()))
+  }
+  ids <- pd$id[rows]
+  targets <- vapply(ids, do_call_target, character(1L), pd = pd)
   # A target written as a symbol that may be passed is already reported as passed.
-  passed <- targets %in% setdiff(rules$name, scan_not_passed) & !do_call_is_string(calls$id, pd)
+  passed <- targets %in% setdiff(rules$name, scan_not_passed) & !do_call_is_string(ids, pd)
   keep <- targets %in% rules$name & !passed
-  calls <- calls[keep, , drop = FALSE]
+  rows <- rows[keep]
   targets <- targets[keep]
   rule <- rules[match(targets, rules$name), , drop = FALSE]
   why <- paste0(rule$why, "; called by do.call(), its arguments cannot be read", recycle0 = TRUE)
-  site_rows(calls$id, calls$line1, targets, why)
+  site_rows(pd$id[rows], pd$line1[rows], targets, why)
 }
 
 # The name do.call() is given as its first argument, a symbol or a string; NA
@@ -604,15 +710,20 @@ do_call_first_is_string <- function(id, pd) {
 }
 
 do_call_first <- function(id, pd) {
-  call_id <- pd$parent[pd$id == pd$parent[pd$id == id]]
-  exprs <- children(pd, call_id)
-  exprs <- exprs$id[exprs$token == "expr"]
+  call_id <- parent_of(pd, parent_of(pd, id))
+  rows <- child_rows(pd, call_id)
+  exprs <- pd$id[rows[pd$token[rows] == "expr"]]
   if (length(exprs) < 2L) {
     return(NULL)
   }
-  inner <- children(pd, exprs[2L])
-  inner <- inner[inner$token %in% c("SYMBOL", "STR_CONST"), , drop = FALSE]
-  if (nrow(inner) != 1L) NULL else inner
+  inner_rows <- child_rows(pd, exprs[2L])
+  inner_rows <- inner_rows[pd$token[inner_rows] %in% c("SYMBOL", "STR_CONST")]
+  if (length(inner_rows) != 1L) {
+    return(NULL)
+  }
+  out <- pd[inner_rows, , drop = FALSE]
+  attr(out, "lf_index") <- NULL
+  out
 }
 
 # A string that is exactly the name of a rule's function: anywhere for the case
@@ -621,16 +732,35 @@ do_call_first <- function(id, pd) {
 # function that takes a function is given it (`lapply(x, "sort")`).
 string_sites <- function(pd, rules) {
   case <- rules$name[grepl("upper|lower|casefold|totitle", rules$name)]
-  strings <- pd[pd$token == "STR_CONST", , drop = FALSE]
-  strings$name <- bare_name(strings$text)
-  named <- strings$name %in% case |
-    (strings$name %in% rules$name & vapply(strings$id, string_given_as_function, logical(1L), pd = pd))
+  rows <- which(pd$token == "STR_CONST")
+  names <- bare_name(pd$text[rows])
+  in_rules <- names %in% rules$name
+  rows <- rows[in_rules]
+  names <- names[in_rules]
+  if (length(rows) > 0L) {
+    is_case <- names %in% case
+    named <- is_case
+    other <- !is_case
+    if (any(other)) {
+      named[other] <- vapply(pd$id[rows[other]], string_given_as_function, logical(1L), pd = pd)
+    }
+    rows <- rows[named]
+    names <- names[named]
+  }
   # A string that is the function of a call is reported as a call.
-  head <- is_call_head(pd)[pd$token == "STR_CONST"]
-  strings <- strings[named & !in_do_call_first(strings$id, pd) & !head, , drop = FALSE]
-  rule <- rules[match(strings$name, rules$name), , drop = FALSE]
+  if (length(rows) > 0L) {
+    head <- vapply(pd$id[rows], is_token_call_head, logical(1L), pd = pd)
+    rows <- rows[!head]
+    names <- names[!head]
+  }
+  if (length(rows) > 0L) {
+    keep <- !in_do_call_first(pd$id[rows], pd)
+    rows <- rows[keep]
+    names <- names[keep]
+  }
+  rule <- rules[match(names, rules$name), , drop = FALSE]
   why <- paste0(rule$why, "; named in a string, its arguments cannot be read", recycle0 = TRUE)
-  site_rows(strings$id, strings$line1, strings$name, why)
+  site_rows(pd$id[rows], pd$line1[rows], names, why)
 }
 
 # Whether each token of `pd` is the function of a call: the whole of the
@@ -645,21 +775,35 @@ is_call_head <- function(pd) {
   parent %in% heads & !is.na(grand)
 }
 
+# Whether token `id` is inside the function expression of a call
+# (`"sort"` in `"sort"(x)`).
+is_token_call_head <- function(pd, id) {
+  parent <- parent_of(pd, id)
+  parent_row <- row_of(pd, parent)
+  if (is.na(parent_row)) {
+    return(FALSE)
+  }
+  grand <- pd$parent[parent_row]
+  identical(call_head_id(grand, pd), parent)
+}
+
 call_head_id <- function(call_id, pd) {
-  kids <- children(pd, call_id)
-  at <- which(kids$token == "'('")[1L]
-  if (is.na(at) || at < 2L || kids$token[at - 1L] != "expr") NA_integer_ else kids$id[at - 1L]
+  rows <- child_rows(pd, call_id)
+  tokens <- pd$token[rows]
+  at <- match("'('", tokens)
+  if (is.na(at) || at < 2L || tokens[at - 1L] != "expr") NA_integer_ else pd$id[rows[at - 1L]]
 }
 
 # Whether the string `id` is an argument of a call of a function that takes a
 # function.
 string_given_as_function <- function(id, pd) {
-  call_id <- pd$parent[pd$id == pd$parent[pd$id == id]]
-  if (length(call_id) == 0L || call_id == 0L) {
+  call_id <- parent_of(pd, parent_of(pd, id))
+  if (call_id == 0L) {
     return(FALSE)
   }
-  head <- children(pd, children(pd, call_id)$id[1L])
-  any(head$token == "SYMBOL_FUNCTION_CALL" & head$text %in% scan_takes_function)
+  call_kids <- child_rows(pd, call_id)
+  head_rows <- child_rows(pd, pd$id[call_kids[1L]])
+  any(pd$token[head_rows] == "SYMBOL_FUNCTION_CALL" & pd$text[head_rows] %in% scan_takes_function)
 }
 
 # Whether each string is the first argument of a do.call(), which do_call_sites() reports.
@@ -668,37 +812,40 @@ in_do_call_first <- function(ids, pd) {
 }
 
 string_is_do_call_first <- function(id, pd) {
-  arg_expr <- pd$parent[pd$id == id]
-  call_id <- pd$parent[pd$id == arg_expr]
-  if (length(call_id) == 0L || call_id == 0L) {
+  arg_expr <- parent_of(pd, id)
+  call_id <- parent_of(pd, arg_expr)
+  if (call_id == 0L) {
     return(FALSE)
   }
-  kids <- children(pd, call_id)
-  exprs <- kids$id[kids$token == "expr"]
+  kids <- child_rows(pd, call_id)
+  exprs <- pd$id[kids[pd$token[kids] == "expr"]]
   if (length(exprs) < 2L || exprs[2L] != arg_expr) {
     return(FALSE)
   }
-  head <- children(pd, exprs[1L])
-  any(head$token == "SYMBOL_FUNCTION_CALL" & head$text == "do.call")
+  head_rows <- child_rows(pd, exprs[1L])
+  any(pd$token[head_rows] == "SYMBOL_FUNCTION_CALL" & pd$text[head_rows] == "do.call")
 }
 
 # The arguments of the call expression `call_id`: `name` ("" when positional)
 # and `value`, the token of a constant value (its text) or NA.
 call_arguments <- function(pd, call_id) {
-  kids <- children(pd, call_id)
+  rows <- child_rows(pd, call_id)
+  tokens <- pd$token[rows]
   # The first expr is the function; the arguments follow the opening bracket.
-  open <- which(kids$token == "'('")[1L]
-  kids <- kids[seq_len(nrow(kids)) > open & !(kids$token %in% c("')'", "','")), , drop = FALSE]
+  open <- match("'('", tokens)
+  rows <- rows[seq_along(rows) > open & !(tokens %in% c("')'", "','"))]
+  tokens <- pd$token[rows]
   names <- character()
   values <- character()
   pending <- ""
-  for (k in seq_len(nrow(kids))) {
-    token <- kids$token[k]
-    if (token == "SYMBOL_SUB" || token == "STR_CONST" && k < nrow(kids) && kids$token[k + 1L] == "EQ_SUB") {
-      pending <- bare_name(kids$text[k])
+  n <- length(rows)
+  for (k in seq_len(n)) {
+    token <- tokens[k]
+    if (token == "SYMBOL_SUB" || token == "STR_CONST" && k < n && tokens[k + 1L] == "EQ_SUB") {
+      pending <- bare_name(pd$text[rows[k]])
     } else if (token == "expr" || token == "expr_or_assign_or_help") {
       names <- c(names, pending)
-      values <- c(values, constant_text(pd, kids$id[k]))
+      values <- c(values, constant_text(pd, pd$id[rows[k]]))
       pending <- ""
     }
   }
@@ -708,13 +855,13 @@ call_arguments <- function(pd, call_id) {
 # The value of a string constant that is the whole of expression `id`, or
 # the one argument of c() there (`c("radix")`), NA otherwise.
 constant_text <- function(pd, id) {
-  inner <- children(pd, id)
-  if (nrow(inner) == 1L && inner$token == "STR_CONST") {
-    return(string_constant(inner$text))
+  rows <- child_rows(pd, id)
+  if (length(rows) == 1L && pd$token[rows] == "STR_CONST") {
+    return(string_constant(string_token_text(pd, rows)))
   }
-  head <- if (nrow(inner) == 4L && inner$token[1L] == "expr") children(pd, inner$id[1L]) else NULL
-  if (!is.null(head) && identical(head$text, "c") && inner$token[3L] == "expr") {
-    return(constant_text(pd, inner$id[3L]))
+  head_rows <- if (length(rows) == 4L && pd$token[rows[1L]] == "expr") child_rows(pd, pd$id[rows[1L]]) else integer()
+  if (length(head_rows) == 1L && identical(pd$text[head_rows], "c") && pd$token[rows[3L]] == "expr") {
+    return(constant_text(pd, pd$id[rows[3L]]))
   }
   NA_character_
 }
@@ -727,40 +874,54 @@ string_constant <- function(token) {
 }
 
 children <- function(pd, id) {
-  kids <- pd[pd$parent == id, , drop = FALSE]
-  kids[order(kids$line1, kids$col1, method = "radix"), , drop = FALSE]
+  out <- pd[child_rows(pd, id), , drop = FALSE]
+  # Drop the full-table index: its row numbers do not refer to the subset.
+  attr(out, "lf_index") <- NULL
+  out
 }
 
 # A name without the backticks or quotes around it.
 bare_name <- function(text) {
-  sub("^([`\"'])(.*)\\1$", "\\2", text)
+  if (length(text) == 0L) {
+    return(text)
+  }
+  quoted <- !is.na(text) & (startsWith(text, "`") | startsWith(text, "\"") | startsWith(text, "'"))
+  if (any(quoted)) {
+    text[quoted] <- sub("^([`\"'])(.*)\\1$", "\\2", text[quoted])
+  }
+  text
 }
 
 # Whether the symbol `id` follows `$` or `@`.
 is_member <- function(pd, id) {
-  kids <- children(pd, pd$parent[pd$id == id])
-  at <- which(kids$id == id)
-  at > 1L && kids$token[at - 1L] %in% c("'$'", "'@'")
+  rows <- child_rows(pd, parent_of(pd, id))
+  at <- match(id, pd$id[rows])
+  !is.na(at) && at > 1L && pd$token[rows[at - 1L]] %in% c("'$'", "'@'")
 }
 
 # The package the symbol `id` is qualified with (`pkg::name`), NA for none.
 namespace_of <- function(pd, id) {
-  kids <- children(pd, pd$parent[pd$id == id])
-  at <- which(kids$id == id)
-  if (at > 2L && kids$token[at - 1L] %in% c("NS_GET", "NS_GET_INT")) kids$text[at - 2L] else NA_character_
+  rows <- child_rows(pd, parent_of(pd, id))
+  at <- match(id, pd$id[rows])
+  if (!is.na(at) && at > 2L && pd$token[rows[at - 1L]] %in% c("NS_GET", "NS_GET_INT")) {
+    pd$text[rows[at - 2L]]
+  } else {
+    NA_character_
+  }
 }
 
 # Whether the symbol `id` is the target of an assignment (`sort <- TRUE`).
 is_assigned <- function(pd, id) {
-  expr <- pd$parent[pd$id == id]
-  assignment <- pd$parent[pd$id == expr]
-  if (length(assignment) == 0L || assignment == 0L) {
+  expr <- parent_of(pd, id)
+  assignment <- parent_of(pd, expr)
+  if (assignment == 0L) {
     return(FALSE)
   }
-  kids <- children(pd, assignment)
-  exprs <- kids$id[kids$token == "expr"]
-  (any(kids$token %in% c("LEFT_ASSIGN", "EQ_ASSIGN")) && identical(exprs[1L], expr)) ||
-    (any(kids$token == "RIGHT_ASSIGN") && identical(exprs[length(exprs)], expr))
+  rows <- child_rows(pd, assignment)
+  tokens <- pd$token[rows]
+  exprs <- pd$id[rows[tokens == "expr"]]
+  (any(tokens %in% c("LEFT_ASSIGN", "EQ_ASSIGN")) && identical(exprs[1L], expr)) ||
+    (any(tokens == "RIGHT_ASSIGN") && identical(exprs[length(exprs)], expr))
 }
 
 # The function that holds token `id`, as locale_excuse() documents it: the
@@ -774,7 +935,8 @@ enclosing_function <- function(id, pd) {
   if (!any(kids$token %in% c("LEFT_ASSIGN", "EQ_ASSIGN"))) {
     return(s4_definition(pd, kids))
   }
-  name <- bare_name(pd$text[pd$id == kids$id[kids$token == "expr"][1L]])
+  lhs <- kids$id[kids$token == "expr"][1L]
+  name <- bare_name(parse_text(pd, lhs))
   method <- named_function_argument(pd, path)
   if (is.na(method)) name else paste0(name, "$", method)
 }
@@ -785,7 +947,7 @@ ancestors <- function(pd, id) {
   current <- id
   while (current != 0L) {
     path <- c(path, current)
-    current <- pd$parent[pd$id == current]
+    current <- parent_of(pd, current)
   }
   path
 }
@@ -795,13 +957,16 @@ ancestors <- function(pd, id) {
 named_function_argument <- function(pd, path) {
   found <- NA_character_
   for (id in path) {
-    if (!any(pd$token[pd$parent == id] == "FUNCTION")) {
+    if (!any(pd$token[child_rows(pd, id)] == "FUNCTION")) {
       next
     }
-    siblings <- children(pd, pd$parent[pd$id == id])
-    at <- which(siblings$id == id)
-    if (at > 2L && siblings$token[at - 1L] == "EQ_SUB" && siblings$token[at - 2L] %in% c("SYMBOL_SUB", "STR_CONST")) {
-      found <- bare_name(siblings$text[at - 2L])
+    siblings <- child_rows(pd, parent_of(pd, id))
+    at <- match(id, pd$id[siblings])
+    if (!is.na(at) && at > 2L && pd$token[siblings[at - 1L]] == "EQ_SUB" &&
+        pd$token[siblings[at - 2L]] %in% c("SYMBOL_SUB", "STR_CONST")) {
+      name_row <- siblings[at - 2L]
+      text <- if (pd$token[name_row] == "STR_CONST") string_token_text(pd, name_row) else pd$text[name_row]
+      found <- bare_name(text)
     }
   }
   found
@@ -811,14 +976,15 @@ named_function_argument <- function(pd, path) {
 # definition (`kids` are the tokens of the top-level expression), "" for
 # anything else.
 s4_definition <- function(pd, kids) {
-  head <- if (nrow(kids) > 0L && kids$token[1L] == "expr") children(pd, kids$id[1L]) else NULL
+  head_rows <- if (nrow(kids) > 0L && kids$token[1L] == "expr") child_rows(pd, kids$id[1L]) else integer()
   definers <- c("setMethod", "setGeneric", "setReplaceMethod", "setValidity")
-  if (is.null(head) || !any(head$token == "SYMBOL_FUNCTION_CALL" & head$text %in% definers)) {
+  fn_rows <- head_rows[pd$token[head_rows] == "SYMBOL_FUNCTION_CALL"]
+  if (length(fn_rows) == 0L || !any(pd$text[fn_rows] %in% definers)) {
     return("")
   }
-  args <- kids$id[kids$token == "expr"][-1L]
-  shown <- pd$text[match(utils::head(args, 2L), pd$id)]
-  sprintf("%s(%s)", head$text[head$token == "SYMBOL_FUNCTION_CALL"], paste(shown, collapse = ", "))
+  args <- utils::head(kids$id[kids$token == "expr"][-1L], 2L)
+  shown <- parse_text(pd, args)
+  sprintf("%s(%s)", pd$text[fn_rows], paste(shown, collapse = ", "))
 }
 
 check_excuses <- function(excuses, call = rlang::caller_env()) {

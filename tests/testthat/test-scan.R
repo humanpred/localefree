@@ -378,13 +378,15 @@ test_that("S4 definitions and functions defined as named arguments are told apar
     "  second = function() order(y)",
     "))",
     "helpers <- list(up = function(x) toupper(x))",
+    "quoted <- list(\"down\" = function(x) tolower(x))",
+    "\"sort\"",
     "local({ sort(z) })",
     "plain <- function(x) sort(x)"
   ))
   found <- find_locale_calls(root, rules = "all")
   expect_identical(
     found$fn,
-    c("setMethod('show', 'thing')", "Thing$first", "Thing$second", "helpers$up", "", "plain")
+    c("setMethod('show', 'thing')", "Thing$first", "Thing$second", "helpers$up", "quoted$down", "", "plain")
   )
 })
 
@@ -487,4 +489,45 @@ test_that("a file given by its absolute path and its relative one is one file", 
   withr::local_dir(root)
   found <- find_locale_calls(c("a.R", normalizePath("a.R")))
   expect_identical(found$file, "a.R")
+})
+
+test_that("the parse-data index gives the same children, rows and call heads as a linear search, and long strings are read in full", {
+  lines <- c(
+    "# top comment",
+    "lst$f <- function(x) {",
+    "  a <- \"sort\"(x)",
+    "  b <- ('toupper')(x)",
+    "  c <- toupper('abc')",
+    "  d <- do.call('sort', list(x))",
+    "}",
+    "setMethod('show', 'thing', function(object) sort(object))"
+  )
+  pd <- parse_data(lines, "a.R")
+
+  for (id in c(0L, pd$id, max(pd$id) + 1L, NA_integer_)) {
+    kids <- pd[which(pd$parent == id), , drop = FALSE]
+    kids <- kids[order(kids$line1, kids$col1, method = "radix"), , drop = FALSE]
+    attr(kids, "lf_index") <- NULL
+    expect_identical(children(pd, id), kids)
+    expect_identical(row_of(pd, id), match(id, pd$id))
+  }
+  do_call_id <- pd$id[pd$token == "SYMBOL_FUNCTION_CALL" & pd$text == "do.call"]
+  first <- do_call_first(do_call_id, pd)
+  expect_identical(first$text, "'sort'")
+  expect_identical(attr(first, "lf_index", exact = TRUE), NULL)
+  expect_identical(
+    vapply(pd$id, is_token_call_head, logical(1L), pd = pd),
+    is_call_head(pd)
+  )
+
+  # Long string literals (> 1000 bytes) are read in full for literal checks.
+  long_safe <- paste(rep("a", 1200L), collapse = "")
+  long_i <- paste0(long_safe, "i")
+  root <- scan_fixture(c(
+    sprintf("f <- function() toupper('%s')", long_safe),
+    sprintf("g <- function() toupper('%s')", long_i)
+  ))
+  found <- find_locale_calls(root, rules = "case")
+  expect_identical(found$fn, "g")
+  expect_identical(found$call, "toupper")
 })
